@@ -106,27 +106,6 @@ function isSafeImageUrl(rawUrl) {
   }
 }
 
-function maskAddress(address) {
-  const parts = String(address || '')
-    .split(',')
-    .map((p) => p.trim())
-    .filter(Boolean);
-  if (parts.length >= 2) {
-    return `••••, ${parts.slice(-2).join(', ')}`;
-  }
-  return 'Confirmed delivery address on file';
-}
-
-function maskPaymentReference(method, reference) {
-  if (method === 'cod') return 'Pay on delivery';
-  if (method === 'card') return reference;
-  const digits = String(reference || '').replace(/\D/g, '');
-  if (digits.length >= 4) {
-    return `••••${digits.slice(-4)}`;
-  }
-  return 'Verified wallet';
-}
-
 function makeCode(prefix) {
   const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
   const ts = Date.now().toString().slice(-4);
@@ -266,12 +245,6 @@ export function createApp() {
       "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     );
     next();
-  });
-
-  const lookupLimiter = createRateLimiter({
-    windowMs: 5 * 60 * 1000,
-    maxAttempts: 30,
-    message: 'Too many order lookup requests. Please wait a few minutes',
   });
 
   const adminLoginLimiter = createRateLimiter({
@@ -451,59 +424,6 @@ export function createApp() {
       res.status(201).json({
         order: createdOrder,
         shoes: getShoesWithSizes(),
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // Customer Order Tracking (requires order number and matching mobile digits)
-  app.get('/api/orders/lookup', lookupLimiter, (req, res, next) => {
-    try {
-      const orderNumber = String(req.query.orderNumber || '').trim().toUpperCase();
-      const phone = String(req.query.phone || '').trim();
-      const cleanQueryPhone = phone.replace(/\D/g, '');
-
-      if (!orderNumber) {
-        throw new HttpError(400, 'Enter your order number to track status');
-      }
-      if (cleanQueryPhone.length < 4) {
-        throw new HttpError(400, 'Enter at least the last 4 digits of your mobile number');
-      }
-
-      const order = db
-        .prepare(
-          `SELECT id, order_number, customer_name, customer_phone, shipping_address,
-                  payment_method, payment_reference, subtotal_cents, shipping_cents, total_cents, status, created_at
-           FROM orders WHERE UPPER(order_number) = ?`
-        )
-        .get(orderNumber);
-
-      const cleanOrderPhone = String(order?.customer_phone || '').replace(/\D/g, '');
-      const phoneSuffix = cleanQueryPhone.slice(-Math.min(cleanQueryPhone.length, 10));
-      if (!order || !cleanOrderPhone || !cleanOrderPhone.endsWith(phoneSuffix)) {
-        throw new HttpError(404, 'No matching order found');
-      }
-
-      const items = db
-        .prepare(
-          `SELECT shoe_id, shoe_name, size_label, quantity, unit_price_cents
-           FROM order_items WHERE order_id = ?`
-        )
-        .all(order.id);
-
-      const maskedPhone = order.customer_phone
-        ? order.customer_phone.replace(/(\d{3})\d+(\d{3})$/, '$1••••$2')
-        : '';
-
-      res.json({
-        order: {
-          ...order,
-          customer_phone: maskedPhone,
-          shipping_address: maskAddress(order.shipping_address),
-          payment_reference: maskPaymentReference(order.payment_method, order.payment_reference),
-          items,
-        },
       });
     } catch (err) {
       next(err);

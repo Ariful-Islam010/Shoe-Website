@@ -672,8 +672,14 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                       ))}
                     </td>
                     <td className="py-3 pr-3 align-top">
-                      <p className="font-mono text-xs uppercase text-[#1f1b16]">
-                        {ord.payment_method}
+                      <p className="font-mono text-xs text-[#1f1b16]">
+                        {ord.payment_method === 'bkash'
+                          ? 'bKash'
+                          : ord.payment_method === 'nagad'
+                            ? 'Nagad'
+                            : ord.payment_method === 'cod'
+                              ? 'Cash on Delivery'
+                              : 'Card'}
                       </p>
                       <p className="font-mono text-xs text-[#7b7266]">{ord.payment_reference}</p>
                     </td>

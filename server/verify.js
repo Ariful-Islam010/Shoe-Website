@@ -81,25 +81,7 @@ try {
   assert.equal(codOrder.data.order.payment_method, 'cod');
   assert.equal(codOrder.data.order.status, 'pending_cod');
 
-  // 4. Customer Order Lookup (requires matching phone digits & masks PII)
-  const missingPhoneLookup = await jsonReq(
-    `/api/orders/lookup?orderNumber=${encodeURIComponent(bkashOrder.data.order.order_number)}`
-  );
-  assert.equal(missingPhoneLookup.status, 400);
-
-  const lookup = await jsonReq(
-    `/api/orders/lookup?orderNumber=${encodeURIComponent(bkashOrder.data.order.order_number)}&phone=3344`
-  );
-  assert.equal(lookup.status, 200);
-  assert.equal(lookup.data.order.order_number, bkashOrder.data.order.order_number);
-  assert.equal(lookup.data.order.payment_reference, '••••3344');
-
-  const badLookup = await jsonReq(
-    `/api/orders/lookup?orderNumber=${encodeURIComponent(bkashOrder.data.order.order_number)}&phone=9999`
-  );
-  assert.equal(badLookup.status, 404);
-
-  // 5. Admin Auth Protection
+  // 4. Admin Auth Protection
   const unauthOverview = await jsonReq('/api/admin/overview');
   assert.equal(unauthOverview.status, 401);
 

@@ -163,8 +163,8 @@ export function BagDrawer({
                     Thank you, {completedOrder.customer_name}
                   </h3>
                   <p className="mt-1 text-sm text-[#5e554a]">
-                    We are preparing your footwear for dispatch. Keep your order number to check
-                    delivery status anytime.
+                    We are preparing your footwear for dispatch and sent your receipt to{' '}
+                    {completedOrder.customer_email}.
                   </p>
 
                   <dl className="stitch-divider mt-4 space-y-2.5 pt-4 text-xs">
@@ -208,27 +208,17 @@ export function BagDrawer({
                     </div>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
+                  <div className="mt-5">
                     <button
                       type="button"
                       onClick={() => {
                         setCompletedOrder(null);
                         onClose();
                       }}
-                      className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26]"
+                      className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26]"
                     >
                       Continue shopping
                     </button>
-                    <a
-                      href="#track-order"
-                      onClick={() => {
-                        setCompletedOrder(null);
-                        onClose();
-                      }}
-                      className="inline-flex h-9 items-center justify-center rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-4 text-xs font-medium text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
-                    >
-                      Track order
-                    </a>
                   </div>
                 </div>
               ) : null}

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
 import { BagDrawer } from './components/BagDrawer';
 import { EASE_OUT, FadeRise } from './components/MotionPrimitives';
-import { OrderTrackingSection } from './components/OrderTrackingSection';
 import { ShoeCard } from './components/ShoeCard';
+import { ShoeCraftSection } from './components/ShoeCraftSection';
 import { ShoeDetailModal } from './components/ShoeDetailModal';
 
 const CATEGORIES = ['All', 'Runner', 'Court', 'Trail', 'Loafer', 'Boot', 'Slip-On'];
@@ -39,15 +39,6 @@ export default function App() {
   const [bagOpen, setBagOpen] = useState(false);
   const [inspectedShoe, setInspectedShoe] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
-  const [myRecentOrders, setMyRecentOrders] = useState(() => {
-    try {
-      const raw = localStorage.getItem('alder_my_orders');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
 
   useEffect(() => {
     const onPopState = () => {
@@ -159,15 +150,6 @@ export default function App() {
     });
     setShoes(res.shoes);
     setBag([]);
-    setMyRecentOrders((prev) => {
-      const updated = [res.order, ...prev].slice(0, 5);
-      try {
-        localStorage.setItem('alder_my_orders', JSON.stringify(updated));
-      } catch {
-        // ignore storage quota
-      }
-      return updated;
-    });
     return res.order;
   }
 
@@ -225,8 +207,8 @@ export default function App() {
               <a href="#collection" className="transition-colors duration-150 hover:text-[#1f1b16]">
                 Collection
               </a>
-              <a href="#track-order" className="transition-colors duration-150 hover:text-[#1f1b16]">
-                Track order
+              <a href="#materials" className="transition-colors duration-150 hover:text-[#1f1b16]">
+                3D Craft
               </a>
             </nav>
 
@@ -273,11 +255,11 @@ export default function App() {
                     Collection
                   </a>
                   <a
-                    href="#track-order"
+                    href="#materials"
                     onClick={() => setMobileNavOpen(false)}
                     className="rounded-lg px-2 py-2 hover:bg-[#efe9df]"
                   >
-                    Track order
+                    3D Craft
                   </a>
                 </div>
               </motion.div>
@@ -314,10 +296,10 @@ export default function App() {
                     </motion.a>
 
                     <a
-                      href="#track-order"
+                      href="#materials"
                       className="inline-flex h-12 items-center gap-2 rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-5 text-sm font-medium text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
                     >
-                      <span>Track order</span>
+                      <span>3D construction</span>
                     </a>
                   </div>
                 </FadeRise>
@@ -467,8 +449,8 @@ export default function App() {
             </div>
           </section>
 
-          {/* Customer Order Lookup */}
-          <OrderTrackingSection myRecentOrders={myRecentOrders} />
+          {/* Interactive 3D Construction & Material Layers */}
+          <ShoeCraftSection />
         </main>
 
         {/* Footer */}
@@ -484,8 +466,8 @@ export default function App() {
               <a href="#collection" className="hover:text-[#1f1b16]">
                 Collection
               </a>
-              <a href="#track-order" className="hover:text-[#1f1b16]">
-                Track order
+              <a href="#materials" className="hover:text-[#1f1b16]">
+                3D Craft
               </a>
               <button
                 type="button"
