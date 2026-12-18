@@ -2,13 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const DEFAULT_DB_DIR = process.env.WEBSITE_SITE_NAME
+const DEFAULT_DATA_DIR = process.env.WEBSITE_SITE_NAME
   ? '/home/data'
   : path.resolve(process.cwd(), 'data');
 
-const DB_PATH = process.env.DB_PATH || path.join(DEFAULT_DB_DIR, 'alder-sole.db');
+const DB_PATH = process.env.DB_PATH || path.join(DEFAULT_DATA_DIR, 'alder-sole.db');
+export const UPLOADS_DIR = process.env.UPLOADS_DIR || path.join(path.dirname(DB_PATH), 'uploads');
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 export const db = new DatabaseSync(DB_PATH);
 
@@ -56,6 +58,7 @@ export function initDatabase() {
       description TEXT NOT NULL,
       image_url TEXT NOT NULL,
       is_featured INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -67,28 +70,6 @@ export function initDatabase() {
       UNIQUE(shoe_id, size_label)
     );
 
-    CREATE TABLE IF NOT EXISTS wallets (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      handle TEXT NOT NULL UNIQUE,
-      owner_name TEXT NOT NULL,
-      account_number TEXT NOT NULL UNIQUE,
-      balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
-      is_primary INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS wallet_transactions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      reference_code TEXT NOT NULL UNIQUE,
-      tx_type TEXT NOT NULL CHECK (tx_type IN ('send', 'topup', 'purchase', 'refund')),
-      from_wallet_id INTEGER REFERENCES wallets(id),
-      to_wallet_id INTEGER REFERENCES wallets(id),
-      amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-      note TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'completed',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
     CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       order_number TEXT NOT NULL UNIQUE,
@@ -98,7 +79,6 @@ export function initDatabase() {
       shipping_address TEXT NOT NULL,
       payment_method TEXT NOT NULL CHECK (payment_method IN ('bkash', 'nagad', 'cod', 'card', 'wallet')),
       payment_reference TEXT NOT NULL DEFAULT '',
-      wallet_id INTEGER REFERENCES wallets(id),
       subtotal_cents INTEGER NOT NULL,
       shipping_cents INTEGER NOT NULL,
       total_cents INTEGER NOT NULL,
@@ -117,7 +97,7 @@ export function initDatabase() {
     );
   `);
 
-  migrateExistingOrdersIfNeeded();
+  migrateExistingSchemaIfNeeded();
 
   const existingShoes = db.prepare('SELECT COUNT(*) AS count FROM shoes').get();
   if (existingShoes.count === 0) {
@@ -125,22 +105,22 @@ export function initDatabase() {
   }
 }
 
-function migrateExistingOrdersIfNeeded() {
-  const tableRow = db
+function migrateExistingSchemaIfNeeded() {
+  const shoeCols = db.prepare("PRAGMA table_info('shoes')").all();
+  if (!shoeCols.some((c) => c.name === 'is_active')) {
+    db.exec('ALTER TABLE shoes ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;');
+  }
+
+  const orderRow = db
     .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'")
     .get();
 
-  if (!tableRow || !tableRow.sql) return;
-
-  const needsMigration =
-    !tableRow.sql.includes("'bkash'") || !tableRow.sql.includes('customer_phone');
-
-  if (needsMigration) {
+  if (orderRow?.sql && (!orderRow.sql.includes("'bkash'") || !orderRow.sql.includes('customer_phone'))) {
     db.exec('PRAGMA foreign_keys = OFF;');
     try {
       runInTransaction(() => {
         db.exec(`
-          CREATE TABLE orders_v2 (
+          CREATE TABLE orders_v3 (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             order_number TEXT NOT NULL UNIQUE,
             customer_name TEXT NOT NULL,
@@ -149,7 +129,6 @@ function migrateExistingOrdersIfNeeded() {
             shipping_address TEXT NOT NULL,
             payment_method TEXT NOT NULL CHECK (payment_method IN ('bkash', 'nagad', 'cod', 'card', 'wallet')),
             payment_reference TEXT NOT NULL DEFAULT '',
-            wallet_id INTEGER REFERENCES wallets(id),
             subtotal_cents INTEGER NOT NULL,
             shipping_cents INTEGER NOT NULL,
             total_cents INTEGER NOT NULL,
@@ -157,9 +136,9 @@ function migrateExistingOrdersIfNeeded() {
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
 
-          INSERT INTO orders_v2 (
+          INSERT INTO orders_v3 (
             id, order_number, customer_name, customer_email, customer_phone,
-            shipping_address, payment_method, payment_reference, wallet_id,
+            shipping_address, payment_method, payment_reference,
             subtotal_cents, shipping_cents, total_cents, status, created_at
           )
           SELECT
@@ -170,8 +149,7 @@ function migrateExistingOrdersIfNeeded() {
             '+880 1711-000412',
             shipping_address,
             CASE WHEN payment_method = 'dummy_card' THEN 'card' ELSE payment_method END,
-            CASE WHEN payment_method = 'wallet' THEN '@you' ELSE 'Card · 4242' END,
-            wallet_id,
+            CASE WHEN payment_method = 'wallet' THEN 'Store Credit' ELSE 'Card · 4242' END,
             subtotal_cents,
             shipping_cents,
             total_cents,
@@ -179,9 +157,9 @@ function migrateExistingOrdersIfNeeded() {
             created_at
           FROM orders;
 
-          CREATE TABLE order_items_v2 (
+          CREATE TABLE order_items_v3 (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            order_id INTEGER NOT NULL REFERENCES orders_v2(id) ON DELETE CASCADE,
+            order_id INTEGER NOT NULL REFERENCES orders_v3(id) ON DELETE CASCADE,
             shoe_id INTEGER NOT NULL REFERENCES shoes(id),
             shoe_name TEXT NOT NULL,
             size_label TEXT NOT NULL,
@@ -189,31 +167,20 @@ function migrateExistingOrdersIfNeeded() {
             unit_price_cents INTEGER NOT NULL
           );
 
-          INSERT INTO order_items_v2 (id, order_id, shoe_id, shoe_name, size_label, quantity, unit_price_cents)
+          INSERT INTO order_items_v3 (id, order_id, shoe_id, shoe_name, size_label, quantity, unit_price_cents)
           SELECT id, order_id, shoe_id, shoe_name, size_label, quantity, unit_price_cents FROM order_items;
 
           DROP TABLE order_items;
           DROP TABLE orders;
 
-          ALTER TABLE orders_v2 RENAME TO orders;
-          ALTER TABLE order_items_v2 RENAME TO order_items;
+          ALTER TABLE orders_v3 RENAME TO orders;
+          ALTER TABLE order_items_v3 RENAME TO order_items;
         `);
       });
     } finally {
       db.exec('PRAGMA foreign_keys = ON;');
     }
   }
-
-  // Normalize any legacy seed labels in existing DBs
-  db.prepare(
-    "UPDATE wallets SET owner_name = 'Ariful Islam' WHERE handle = '@you' AND owner_name = 'Demo Member'"
-  ).run();
-  db.prepare(
-    "UPDATE wallet_transactions SET note = 'Member account opening balance' WHERE note = 'Initial demo member credit'"
-  ).run();
-  db.prepare(
-    "UPDATE wallet_transactions SET note = REPLACE(note, 'Dummy wallet deposit', 'Member balance top-up') WHERE note LIKE 'Dummy wallet deposit%'"
-  ).run();
 }
 
 function seedInitialData() {
@@ -221,8 +188,8 @@ function seedInitialData() {
     const insertShoe = db.prepare(`
       INSERT INTO shoes (
         slug, name, category, price_cents, colorway, upper_material,
-        outsole, drop_mm, weight_g, description, image_url, is_featured
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        outsole, drop_mm, weight_g, description, image_url, is_featured, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
     `);
 
     const insertSize = db.prepare(`
@@ -349,84 +316,19 @@ function seedInitialData() {
       }
     }
 
-    const insertWallet = db.prepare(`
-      INSERT INTO wallets (handle, owner_name, account_number, balance_cents, is_primary)
-      VALUES (?, ?, ?, ?, ?)
-    `);
-
-    const primaryId = Number(
-      insertWallet.run('@you', 'Ariful Islam', 'AS-4092-881', 85000, 1).lastInsertRowid
-    );
-    const nadiaId = Number(
-      insertWallet.run('@nadia', 'Nadia Rahman', 'AS-4108-214', 32000, 0).lastInsertRowid
-    );
-    const rafiId = Number(
-      insertWallet.run('@rafi', 'Rafi Karim', 'AS-4119-603', 19500, 0).lastInsertRowid
-    );
-    const saraId = Number(
-      insertWallet.run('@sara', 'Sara Ahmed', 'AS-4134-047', 41000, 0).lastInsertRowid
-    );
-    const vaultId = Number(
-      insertWallet.run('@alder-vault', 'Alder & Sole Treasury', 'AS-0001-000', 1250000, 0).lastInsertRowid
-    );
-
-    const insertTx = db.prepare(`
-      INSERT INTO wallet_transactions (
-        reference_code, tx_type, from_wallet_id, to_wallet_id, amount_cents, note, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 'completed', ?)
-    `);
-
-    insertTx.run(
-      'TXN-2026-0914',
-      'topup',
-      null,
-      primaryId,
-      85000,
-      'Member account opening balance',
-      '2026-12-16 09:15:00'
-    );
-    insertTx.run(
-      'TXN-2026-0918',
-      'send',
-      primaryId,
-      nadiaId,
-      8500,
-      'Split for Solis Court laces & care kit',
-      '2026-12-17 14:40:00'
-    );
-    insertTx.run(
-      'TXN-2026-0922',
-      'send',
-      primaryId,
-      rafiId,
-      6500,
-      'Courier delivery share',
-      '2026-12-18 06:10:00'
-    );
-    insertTx.run(
-      'TXN-2026-0925',
-      'send',
-      saraId,
-      primaryId,
-      15000,
-      'Resole workshop gift credit',
-      '2026-12-18 07:05:00'
-    );
-
     const orderInfo = db.prepare(`
       INSERT INTO orders (
         order_number, customer_name, customer_email, customer_phone, shipping_address,
-        payment_method, payment_reference, wallet_id, subtotal_cents, shipping_cents, total_cents, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?)
+        payment_method, payment_reference, subtotal_cents, shipping_cents, total_cents, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?)
     `).run(
       'ORD-2612-1041',
-      'Ariful Islam',
-      'ariful@alderandsole.com',
-      '+880 1711-000412',
+      'Nadia Rahman',
+      'nadia@example.com',
+      '01711-000412',
       '42 Dhanmondi Road 7, Dhaka 1205',
       'bkash',
       '01711-000412',
-      null,
       16500,
       0,
       16500,
@@ -438,7 +340,5 @@ function seedInitialData() {
       INSERT INTO order_items (order_id, shoe_id, shoe_name, size_label, quantity, unit_price_cents)
       VALUES (?, 2, 'Solis Court', 'US 9', 1, 16500)
     `).run(sampleOrderId);
-
-    void vaultId;
   });
 }

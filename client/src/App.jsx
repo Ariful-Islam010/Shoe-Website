@@ -1,13 +1,12 @@
-import { ArrowRight, Menu, Search, ShoppingBag, Wallet, X } from 'lucide-react';
+import { ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AdminPortal } from './components/AdminPortal';
 import { BagDrawer } from './components/BagDrawer';
-import { AnimatedCurrency, EASE_OUT, FadeRise } from './components/MotionPrimitives';
-import { OrdersSection } from './components/OrdersSection';
+import { EASE_OUT, FadeRise } from './components/MotionPrimitives';
+import { OrderTrackingSection } from './components/OrderTrackingSection';
 import { ShoeCard } from './components/ShoeCard';
 import { ShoeDetailModal } from './components/ShoeDetailModal';
-import { WalletSection } from './components/WalletSection';
-import { formatCurrency } from './lib/format';
 
 const CATEGORIES = ['All', 'Runner', 'Court', 'Trail', 'Loafer', 'Boot', 'Slip-On'];
 
@@ -24,9 +23,11 @@ async function apiRequest(url, options = {}) {
 }
 
 export default function App() {
+  const [route, setRoute] = useState(() =>
+    window.location.pathname.startsWith('/admin') ? 'admin' : 'store'
+  );
+
   const [shoes, setShoes] = useState([]);
-  const [walletData, setWalletData] = useState(null);
-  const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -39,28 +40,51 @@ export default function App() {
   const [inspectedShoe, setInspectedShoe] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const loadInitialData = useCallback(async () => {
+  const [myRecentOrders, setMyRecentOrders] = useState(() => {
+    try {
+      const raw = localStorage.getItem('alder_my_orders');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(window.location.pathname.startsWith('/admin') ? 'admin' : 'store');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  function navigateTo(target) {
+    if (target === 'admin') {
+      window.history.pushState({}, '', '/admin');
+      setRoute('admin');
+      window.scrollTo({ top: 0 });
+    } else {
+      window.history.pushState({}, '', '/');
+      setRoute('store');
+      window.scrollTo({ top: 0 });
+    }
+  }
+
+  const loadShoes = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
-      const [shoesRes, walletRes, ordersRes] = await Promise.all([
-        apiRequest('/api/shoes'),
-        apiRequest('/api/wallet'),
-        apiRequest('/api/orders'),
-      ]);
-      setShoes(shoesRes.shoes || []);
-      setWalletData(walletRes);
-      setOrders(ordersRes.orders || []);
+      const res = await apiRequest('/api/shoes');
+      setShoes(res.shoes || []);
     } catch (err) {
-      setLoadError(err.message || 'Unable to load store catalog');
+      setLoadError(err.message || 'Unable to load footwear catalog');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadInitialData();
-  }, [loadInitialData]);
+    loadShoes();
+  }, [loadShoes]);
 
   const filteredShoes = useMemo(() => {
     let list = [...shoes];
@@ -128,48 +152,39 @@ export default function App() {
     );
   }
 
-  async function handleSendMoney(payload) {
-    const res = await apiRequest('/api/wallet/send', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    setWalletData(res.wallet);
-    return res;
-  }
-
-  async function handleTopUp(payload) {
-    const res = await apiRequest('/api/wallet/topup', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    setWalletData(res.wallet);
-    return res;
-  }
-
   async function handlePlaceOrder(payload) {
     const res = await apiRequest('/api/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    setWalletData(res.wallet);
     setShoes(res.shoes);
-    setOrders((prev) => [res.order, ...prev]);
     setBag([]);
-    return res.order;
-  }
-
-  async function handleCancelOrder(orderNumber) {
-    const res = await apiRequest(`/api/orders/${encodeURIComponent(orderNumber)}/cancel`, {
-      method: 'POST',
+    setMyRecentOrders((prev) => {
+      const updated = [res.order, ...prev].slice(0, 5);
+      try {
+        localStorage.setItem('alder_my_orders', JSON.stringify(updated));
+      } catch {
+        // ignore storage quota
+      }
+      return updated;
     });
-    setWalletData(res.wallet);
-    setShoes(res.shoes);
-    setOrders(res.orders);
     return res.order;
   }
 
   const bagCount = bag.reduce((sum, item) => sum + item.quantity, 0);
-  const walletBalanceCents = walletData?.primary?.balance_cents ?? 0;
+
+  if (route === 'admin') {
+    return (
+      <MotionConfig reducedMotion="user">
+        <AdminPortal
+          onBackToStore={() => navigateTo('store')}
+          onCatalogChanged={(updatedShoes) => {
+            if (Array.isArray(updatedShoes)) setShoes(updatedShoes);
+          }}
+        />
+      </MotionConfig>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -178,7 +193,6 @@ export default function App() {
         <header className="sticky top-0 z-40 border-b border-[#1f1b16]/10 bg-[#f7f4ee]/92 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
             <a href="#top" className="flex items-center gap-2.5 text-[#1f1b16]">
-              {/* Flat geometric sole-stitch glyph */}
               <svg
                 width="20"
                 height="20"
@@ -214,23 +228,12 @@ export default function App() {
               <a href="#materials" className="transition-colors duration-150 hover:text-[#1f1b16]">
                 Materials
               </a>
-              <a href="#wallet" className="transition-colors duration-150 hover:text-[#1f1b16]">
-                Wallet &amp; Pay
-              </a>
-              <a href="#orders" className="transition-colors duration-150 hover:text-[#1f1b16]">
-                Orders
+              <a href="#track-order" className="transition-colors duration-150 hover:text-[#1f1b16]">
+                Track order
               </a>
             </nav>
 
             <div className="flex items-center gap-2.5">
-              <a
-                href="#wallet"
-                className="hidden h-9 items-center gap-2 rounded-lg border border-[#1f1b16]/12 bg-[#fdfbf7] px-3 text-xs text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df] sm:inline-flex"
-              >
-                <Wallet size={15} strokeWidth={1.5} className="text-[#7b7266]" />
-                <AnimatedCurrency cents={walletBalanceCents} className="font-mono font-medium" />
-              </a>
-
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.98 }}
@@ -280,18 +283,11 @@ export default function App() {
                     Materials
                   </a>
                   <a
-                    href="#wallet"
+                    href="#track-order"
                     onClick={() => setMobileNavOpen(false)}
                     className="rounded-lg px-2 py-2 hover:bg-[#efe9df]"
                   >
-                    Wallet &amp; Pay ({formatCurrency(walletBalanceCents)})
-                  </a>
-                  <a
-                    href="#orders"
-                    onClick={() => setMobileNavOpen(false)}
-                    className="rounded-lg px-2 py-2 hover:bg-[#efe9df]"
-                  >
-                    Orders
+                    Track order
                   </a>
                 </div>
               </motion.div>
@@ -331,10 +327,10 @@ export default function App() {
                     </motion.a>
 
                     <a
-                      href="#wallet"
+                      href="#track-order"
                       className="inline-flex h-12 items-center gap-2 rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-5 text-sm font-medium text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
                     >
-                      <span>Member wallet</span>
+                      <span>Track order</span>
                     </a>
                   </div>
                 </FadeRise>
@@ -391,7 +387,7 @@ export default function App() {
             <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                 <div>
-                  <p className="font-mono text-xs text-[#7b7266]">Six core silhouettes</p>
+                  <p className="font-mono text-xs text-[#7b7266]">Footwear catalog</p>
                   <h2 className="mt-2 text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
                     The collection
                   </h2>
@@ -477,10 +473,10 @@ export default function App() {
                   <p className="text-sm font-medium text-[#dc2626]">{loadError}</p>
                   <button
                     type="button"
-                    onClick={loadInitialData}
+                    onClick={loadShoes}
                     className="mt-3 inline-flex h-9 items-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7]"
                   >
-                    Retry connection
+                    Retry
                   </button>
                 </div>
               ) : filteredShoes.length === 0 ? (
@@ -572,15 +568,8 @@ export default function App() {
             </div>
           </section>
 
-          {/* Dummy Money Sending & Member Wallet */}
-          <WalletSection
-            walletData={walletData}
-            onSendMoney={handleSendMoney}
-            onTopUp={handleTopUp}
-          />
-
-          {/* Persisted Orders */}
-          <OrdersSection orders={orders} onCancelOrder={handleCancelOrder} />
+          {/* Customer Order Lookup */}
+          <OrderTrackingSection myRecentOrders={myRecentOrders} />
         </main>
 
         {/* Footer */}
@@ -596,12 +585,19 @@ export default function App() {
               <a href="#collection" className="hover:text-[#1f1b16]">
                 Collection
               </a>
-              <a href="#wallet" className="hover:text-[#1f1b16]">
-                Member wallet
+              <a href="#materials" className="hover:text-[#1f1b16]">
+                Materials
               </a>
-              <a href="#orders" className="hover:text-[#1f1b16]">
-                Orders
+              <a href="#track-order" className="hover:text-[#1f1b16]">
+                Track order
               </a>
+              <button
+                type="button"
+                onClick={() => navigateTo('admin')}
+                className="hover:text-[#1f1b16]"
+              >
+                Store admin
+              </button>
               <span>© {new Date().getFullYear()} Alder &amp; Sole</span>
             </div>
           </div>
@@ -617,7 +613,6 @@ export default function App() {
           isOpen={bagOpen}
           onClose={() => setBagOpen(false)}
           bag={bag}
-          walletBalanceCents={walletBalanceCents}
           onUpdateQty={handleUpdateQty}
           onRemoveItem={handleRemoveItem}
           onPlaceOrder={handlePlaceOrder}

@@ -4,14 +4,27 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
-import { db, getDbPath, initDatabase, runInTransaction } from './db.js';
+import { db, getDbPath, initDatabase, runInTransaction, UPLOADS_DIR } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIST = path.join(ROOT_DIR, 'dist', 'public');
 
-const ALLOWED_PAYMENT_METHODS = new Set(['bkash', 'nagad', 'cod', 'card', 'wallet']);
+const ALLOWED_PAYMENT_METHODS = new Set(['bkash', 'nagad', 'cod', 'card']);
+const ALLOWED_ORDER_STATUSES = new Set([
+  'confirmed',
+  'pending_cod',
+  'packed',
+  'shipped',
+  'delivered',
+  'cancelled',
+]);
+const ALLOWED_CATEGORIES = new Set(['Runner', 'Court', 'Trail', 'Loafer', 'Boot', 'Slip-On']);
+const DEFAULT_SIZES = ['US 7', 'US 8', 'US 9', 'US 10', 'US 11', 'US 12'];
+
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'AlderAdmin2026';
+const TOKEN_SECRET = process.env.TOKEN_SECRET || 'alder-sole-admin-signing-key-2026';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -26,56 +39,57 @@ function makeCode(prefix) {
   return `${prefix}-${ts}-${rand}`;
 }
 
-function normalizeHandle(raw) {
-  if (typeof raw !== 'string') return '';
-  const cleaned = raw.trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_-]/g, '');
-  return cleaned ? `@${cleaned}` : '';
+function makeSlug(name) {
+  const base = name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'shoe';
+  const suffix = crypto.randomBytes(2).toString('hex');
+  return `${base}-${suffix}`;
 }
 
-function getWalletSnapshot() {
-  const primary = db
-    .prepare('SELECT id, handle, owner_name, account_number, balance_cents FROM wallets WHERE is_primary = 1')
-    .get();
-
-  const contacts = db
-    .prepare(
-      `SELECT id, handle, owner_name, account_number, balance_cents
-       FROM wallets
-       WHERE is_primary = 0 AND handle != '@alder-vault'
-       ORDER BY id ASC`
-    )
-    .all();
-
-  const transactions = db
-    .prepare(
-      `SELECT
-        t.id,
-        t.reference_code,
-        t.tx_type,
-        t.amount_cents,
-        t.note,
-        t.status,
-        t.created_at,
-        fw.handle AS from_handle,
-        fw.owner_name AS from_name,
-        tw.handle AS to_handle,
-        tw.owner_name AS to_name
-      FROM wallet_transactions t
-      LEFT JOIN wallets fw ON fw.id = t.from_wallet_id
-      LEFT JOIN wallets tw ON tw.id = t.to_wallet_id
-      ORDER BY t.id DESC
-      LIMIT 30`
-    )
-    .all();
-
-  return { primary, contacts, transactions };
+function signAdminToken() {
+  const exp = Date.now() + 24 * 60 * 60 * 1000;
+  const payload = Buffer.from(JSON.stringify({ role: 'admin', exp })).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
 }
 
-function getShoesWithSizes({ category, q } = {}) {
+function verifyAdminToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return false;
+  const [payload, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return parsed.role === 'admin' && Number(parsed.exp) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function requireAdmin(req, _res, next) {
+  const auth = req.headers.authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!verifyAdminToken(token)) {
+    return next(new HttpError(401, 'Admin authentication required'));
+  }
+  next();
+}
+
+function getShoesWithSizes({ category, q, includeInactive = false } = {}) {
   let sql = 'SELECT * FROM shoes';
   const conditions = [];
   const params = [];
 
+  if (!includeInactive) {
+    conditions.push('is_active = 1');
+  }
   if (category && category !== 'All') {
     conditions.push('category = ?');
     params.push(category);
@@ -89,7 +103,7 @@ function getShoesWithSizes({ category, q } = {}) {
   if (conditions.length > 0) {
     sql += ` WHERE ${conditions.join(' AND ')}`;
   }
-  sql += ' ORDER BY is_featured DESC, id ASC';
+  sql += ' ORDER BY is_featured DESC, id DESC';
 
   const shoes = db.prepare(sql).all(...params);
   const sizeRows = db
@@ -109,16 +123,16 @@ function getShoesWithSizes({ category, q } = {}) {
   });
 }
 
-function getOrdersWithItems() {
+function getOrdersWithItems(limit = 50) {
   const orders = db
     .prepare(
       `SELECT id, order_number, customer_name, customer_email, customer_phone, shipping_address,
               payment_method, payment_reference, subtotal_cents, shipping_cents, total_cents, status, created_at
        FROM orders
        ORDER BY id DESC
-       LIMIT 30`
+       LIMIT ?`
     )
-    .all();
+    .all(limit);
 
   const items = db
     .prepare(
@@ -146,7 +160,7 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(compression());
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -154,18 +168,20 @@ export function createApp() {
     next();
   });
 
+  // Serve admin-uploaded shoe photography
+  app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d' }));
+
   app.get('/api/health', (req, res) => {
-    const check = db.prepare('SELECT COUNT(*) AS shoeCount FROM shoes').get();
-    const wallet = db.prepare('SELECT balance_cents FROM wallets WHERE is_primary = 1').get();
+    const check = db.prepare('SELECT COUNT(*) AS shoeCount FROM shoes WHERE is_active = 1').get();
     res.json({
       ok: true,
       service: 'alder-and-sole',
       shoeCount: check.shoeCount,
-      walletBalanceCents: wallet?.balance_cents ?? 0,
       timestamp: new Date().toISOString(),
     });
   });
 
+  // Public Storefront Catalog
   app.get('/api/shoes', (req, res) => {
     const { category, q } = req.query;
     const shoes = getShoesWithSizes({
@@ -175,130 +191,7 @@ export function createApp() {
     res.json({ shoes });
   });
 
-  app.get('/api/wallet', (req, res) => {
-    res.json(getWalletSnapshot());
-  });
-
-  app.post('/api/wallet/topup', (req, res, next) => {
-    try {
-      const amount = Number(req.body?.amountDollars);
-      if (!Number.isFinite(amount) || amount < 5 || amount > 2000) {
-        throw new HttpError(400, 'Deposit amount must be between $5 and $2,000');
-      }
-      const amountCents = Math.round(amount * 100);
-      const source = typeof req.body?.source === 'string' ? req.body.source.trim() : 'Member balance top-up';
-      const note =
-        typeof req.body?.note === 'string' && req.body.note.trim()
-          ? req.body.note.trim().slice(0, 120)
-          : source.slice(0, 120);
-
-      const createdTx = runInTransaction(() => {
-        const primary = db.prepare('SELECT id FROM wallets WHERE is_primary = 1').get();
-        if (!primary) throw new HttpError(500, 'Member wallet unavailable');
-
-        db.prepare('UPDATE wallets SET balance_cents = balance_cents + ? WHERE id = ?').run(
-          amountCents,
-          primary.id
-        );
-
-        const ref = makeCode('TXN');
-        db.prepare(
-          `INSERT INTO wallet_transactions
-            (reference_code, tx_type, from_wallet_id, to_wallet_id, amount_cents, note, status)
-           VALUES (?, 'topup', NULL, ?, ?, ?, 'completed')`
-        ).run(ref, primary.id, amountCents, note);
-
-        return db.prepare('SELECT * FROM wallet_transactions WHERE reference_code = ?').get(ref);
-      });
-
-      res.status(201).json({
-        transaction: createdTx,
-        wallet: getWalletSnapshot(),
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  app.post('/api/wallet/send', (req, res, next) => {
-    try {
-      const handle = normalizeHandle(req.body?.recipientHandle);
-      const amount = Number(req.body?.amountDollars);
-      const note =
-        typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 120) : '';
-      const rawName =
-        typeof req.body?.recipientName === 'string' ? req.body.recipientName.trim().slice(0, 60) : '';
-
-      if (!handle || handle.length < 3 || handle.length > 25) {
-        throw new HttpError(400, 'Enter a valid member handle like @nadia');
-      }
-      if (handle === '@you' || handle === '@alder-vault') {
-        throw new HttpError(400, 'Choose another member handle to send gift credit');
-      }
-      if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) {
-        throw new HttpError(400, 'Transfer amount must be between $0.01 and $5,000');
-      }
-
-      const amountCents = Math.round(amount * 100);
-      if (amountCents <= 0) {
-        throw new HttpError(400, 'Transfer amount must be at least $0.01');
-      }
-
-      const createdTx = runInTransaction(() => {
-        const sender = db
-          .prepare('SELECT id, balance_cents FROM wallets WHERE is_primary = 1')
-          .get();
-        if (!sender) throw new HttpError(500, 'Member wallet not found');
-        if (sender.balance_cents < amountCents) {
-          throw new HttpError(400, 'Insufficient member balance for this transfer');
-        }
-
-        let recipient = db.prepare('SELECT id, handle, owner_name FROM wallets WHERE handle = ?').get(handle);
-        if (!recipient) {
-          const fallbackName = rawName || handle.slice(1).replace(/[-_]/g, ' ');
-          const displayName = fallbackName.replace(/\b\w/g, (c) => c.toUpperCase());
-          const accNum = `AS-${Math.floor(1000 + Math.random() * 8999)}-${Math.floor(100 + Math.random() * 899)}`;
-          const info = db
-            .prepare(
-              `INSERT INTO wallets (handle, owner_name, account_number, balance_cents, is_primary)
-               VALUES (?, ?, ?, 0, 0)`
-            )
-            .run(handle, displayName, accNum);
-          recipient = { id: Number(info.lastInsertRowid), handle, owner_name: displayName };
-        }
-
-        db.prepare('UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ?').run(
-          amountCents,
-          sender.id
-        );
-        db.prepare('UPDATE wallets SET balance_cents = balance_cents + ? WHERE id = ?').run(
-          amountCents,
-          recipient.id
-        );
-
-        const ref = makeCode('TXN');
-        db.prepare(
-          `INSERT INTO wallet_transactions
-            (reference_code, tx_type, from_wallet_id, to_wallet_id, amount_cents, note, status)
-           VALUES (?, 'send', ?, ?, ?, ?, 'completed')`
-        ).run(ref, sender.id, recipient.id, amountCents, note || `Gift balance to ${recipient.handle}`);
-
-        return db.prepare('SELECT * FROM wallet_transactions WHERE reference_code = ?').get(ref);
-      });
-
-      res.status(201).json({
-        transaction: createdTx,
-        wallet: getWalletSnapshot(),
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  app.get('/api/orders', (req, res) => {
-    res.json({ orders: getOrdersWithItems() });
-  });
-
+  // Customer Order Placement (bKash, Nagad, Cash on Delivery, Card)
   app.post('/api/orders', (req, res, next) => {
     try {
       const customerName = String(req.body?.customerName || '').trim().slice(0, 80);
@@ -316,13 +209,13 @@ export function createApp() {
         throw new HttpError(400, 'Please enter a valid email address');
       }
       if (customerPhone.replace(/\D/g, '').length < 8) {
-        throw new HttpError(400, 'Please enter a valid mobile number for delivery updates');
+        throw new HttpError(400, 'Please enter a valid mobile number');
       }
       if (shippingAddress.length < 6) {
         throw new HttpError(400, 'Please enter a complete delivery address');
       }
       if (!ALLOWED_PAYMENT_METHODS.has(rawMethod)) {
-        throw new HttpError(400, 'Select a valid payment method');
+        throw new HttpError(400, 'Select bKash, Nagad, Cash on Delivery, or Card');
       }
       if (items.length === 0) {
         throw new HttpError(400, 'Your bag is empty');
@@ -339,17 +232,17 @@ export function createApp() {
         }
         paymentReference = paymentAccount;
       } else if (rawMethod === 'cod') {
-        paymentReference = 'Pay upon delivery';
+        paymentReference = 'Pay on delivery';
       } else if (rawMethod === 'card') {
         const digits = paymentAccount.replace(/\D/g, '');
         const last4 = digits.length >= 4 ? digits.slice(-4) : '4242';
         paymentReference = `Card · ${last4}`;
-      } else if (rawMethod === 'wallet') {
-        paymentReference = '@you';
       }
 
       const createdOrder = runInTransaction(() => {
-        const selectShoe = db.prepare('SELECT id, name, price_cents FROM shoes WHERE id = ?');
+        const selectShoe = db.prepare(
+          'SELECT id, name, price_cents, is_active FROM shoes WHERE id = ?'
+        );
         const selectSize = db.prepare(
           'SELECT id, stock FROM shoe_sizes WHERE shoe_id = ? AND size_label = ?'
         );
@@ -370,7 +263,9 @@ export function createApp() {
           }
 
           const shoe = selectShoe.get(shoeId);
-          if (!shoe) throw new HttpError(404, 'One of the selected shoes is no longer available');
+          if (!shoe || !shoe.is_active) {
+            throw new HttpError(404, 'One of the selected shoes is no longer available');
+          }
 
           const sizeRow = selectSize.get(shoeId, sizeLabel);
           if (!sizeRow || sizeRow.stock < quantity) {
@@ -397,37 +292,6 @@ export function createApp() {
 
         const shippingCents = subtotalCents >= 18000 ? 0 : 1200;
         const totalCents = subtotalCents + shippingCents;
-
-        const primaryWallet = db
-          .prepare('SELECT id, balance_cents FROM wallets WHERE is_primary = 1')
-          .get();
-        const vaultWallet = db
-          .prepare("SELECT id FROM wallets WHERE handle = '@alder-vault'")
-          .get();
-
-        let usedWalletId = null;
-
-        if (rawMethod === 'wallet') {
-          if (!primaryWallet || primaryWallet.balance_cents < totalCents) {
-            throw new HttpError(
-              400,
-              'Insufficient Member Balance. Top up your balance or pay via bKash, Nagad, or Cash on Delivery.'
-            );
-          }
-
-          db.prepare('UPDATE wallets SET balance_cents = balance_cents - ? WHERE id = ?').run(
-            totalCents,
-            primaryWallet.id
-          );
-          if (vaultWallet) {
-            db.prepare('UPDATE wallets SET balance_cents = balance_cents + ? WHERE id = ?').run(
-              totalCents,
-              vaultWallet.id
-            );
-          }
-          usedWalletId = primaryWallet.id;
-        }
-
         const orderNumber = makeCode('ORD');
         const orderStatus = rawMethod === 'cod' ? 'pending_cod' : 'confirmed';
 
@@ -435,8 +299,8 @@ export function createApp() {
           .prepare(
             `INSERT INTO orders (
               order_number, customer_name, customer_email, customer_phone, shipping_address,
-              payment_method, payment_reference, wallet_id, subtotal_cents, shipping_cents, total_cents, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              payment_method, payment_reference, subtotal_cents, shipping_cents, total_cents, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             orderNumber,
@@ -446,7 +310,6 @@ export function createApp() {
             shippingAddress,
             rawMethod,
             paymentReference,
-            usedWalletId,
             subtotalCents,
             shippingCents,
             totalCents,
@@ -469,27 +332,12 @@ export function createApp() {
           );
         }
 
-        if (rawMethod === 'wallet' && primaryWallet) {
-          db.prepare(
-            `INSERT INTO wallet_transactions
-              (reference_code, tx_type, from_wallet_id, to_wallet_id, amount_cents, note, status)
-             VALUES (?, 'purchase', ?, ?, ?, ?, 'completed')`
-          ).run(
-            makeCode('TXN'),
-            primaryWallet.id,
-            vaultWallet ? vaultWallet.id : null,
-            totalCents,
-            `Order ${orderNumber} (${resolvedItems.map((i) => i.shoe_name).join(', ')})`
-          );
-        }
-
         const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
         return { ...order, items: resolvedItems };
       });
 
       res.status(201).json({
         order: createdOrder,
-        wallet: getWalletSnapshot(),
         shoes: getShoesWithSizes(),
       });
     } catch (err) {
@@ -497,60 +345,280 @@ export function createApp() {
     }
   });
 
-  app.post('/api/orders/:orderNumber/cancel', (req, res, next) => {
+  // Customer Order Tracking (only matches specific order number + optional phone verification)
+  app.get('/api/orders/lookup', (req, res, next) => {
+    try {
+      const orderNumber = String(req.query.orderNumber || '').trim().toUpperCase();
+      const phone = String(req.query.phone || '').trim();
+
+      if (!orderNumber) {
+        throw new HttpError(400, 'Enter your order number to track status');
+      }
+
+      const order = db
+        .prepare(
+          `SELECT id, order_number, customer_name, customer_phone, shipping_address,
+                  payment_method, payment_reference, subtotal_cents, shipping_cents, total_cents, status, created_at
+           FROM orders WHERE UPPER(order_number) = ?`
+        )
+        .get(orderNumber);
+
+      if (!order) {
+        throw new HttpError(404, `No order found matching ${orderNumber}`);
+      }
+
+      if (phone) {
+        const cleanQueryPhone = phone.replace(/\D/g, '');
+        const cleanOrderPhone = String(order.customer_phone || '').replace(/\D/g, '');
+        if (cleanQueryPhone && cleanOrderPhone && !cleanOrderPhone.endsWith(cleanQueryPhone.slice(-6))) {
+          throw new HttpError(404, 'Order number and mobile number did not match');
+        }
+      }
+
+      const items = db
+        .prepare(
+          `SELECT shoe_id, shoe_name, size_label, quantity, unit_price_cents
+           FROM order_items WHERE order_id = ?`
+        )
+        .all(order.id);
+
+      // Mask customer phone slightly for privacy on public lookup
+      const maskedPhone = order.customer_phone
+        ? order.customer_phone.replace(/(\d{3})\d+(\d{3})$/, '$1••••$2')
+        : '';
+
+      res.json({
+        order: {
+          ...order,
+          customer_phone: maskedPhone,
+          items,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ==================== ADMIN PORTAL API ====================
+  app.post('/api/admin/login', (req, res, next) => {
+    try {
+      const password = String(req.body?.password || '');
+      if (!password || password !== ADMIN_PASSWORD) {
+        throw new HttpError(401, 'Invalid admin passcode');
+      }
+      res.json({ token: signAdminToken() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/admin/overview', requireAdmin, (req, res) => {
+    const shoes = getShoesWithSizes({ includeInactive: false });
+    const orders = getOrdersWithItems(100);
+    const activeOrders = orders.filter((o) => o.status !== 'cancelled');
+    const totalRevenueCents = activeOrders.reduce((sum, o) => sum + o.total_cents, 0);
+    const totalStock = shoes.reduce((sum, s) => sum + s.total_stock, 0);
+    const pendingCount = orders.filter((o) =>
+      ['confirmed', 'pending_cod', 'packed'].includes(o.status)
+    ).length;
+
+    res.json({
+      shoes,
+      orders,
+      metrics: {
+        totalRevenueCents,
+        orderCount: orders.length,
+        pendingCount,
+        totalStock,
+      },
+    });
+  });
+
+  app.post('/api/admin/upload', requireAdmin, (req, res, next) => {
+    try {
+      const dataUrl = String(req.body?.dataUrl || '');
+      const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) {
+        throw new HttpError(400, 'Upload a valid PNG, JPG, or WebP image');
+      }
+      const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+      const buffer = Buffer.from(match[2], 'base64');
+      if (buffer.length > 4 * 1024 * 1024) {
+        throw new HttpError(400, 'Image must be under 4 MB');
+      }
+      const filename = `shoe-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
+      fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+      res.status(201).json({ imageUrl: `/uploads/${filename}` });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/admin/shoes', requireAdmin, (req, res, next) => {
+    try {
+      const name = String(req.body?.name || '').trim().slice(0, 80);
+      const category = String(req.body?.category || 'Runner').trim();
+      const priceDollars = Number(req.body?.priceDollars);
+      const colorway = String(req.body?.colorway || '').trim().slice(0, 80);
+      const upperMaterial = String(req.body?.upperMaterial || '').trim().slice(0, 120);
+      const outsole = String(req.body?.outsole || '').trim().slice(0, 120);
+      const dropMm = Number(req.body?.dropMm ?? 6);
+      const weightG = Number(req.body?.weightG ?? 300);
+      const description = String(req.body?.description || '').trim().slice(0, 400);
+      const imageUrl = String(req.body?.imageUrl || '').trim().slice(0, 500);
+      const isFeatured = req.body?.isFeatured ? 1 : 0;
+      const sizesInput = req.body?.sizes && typeof req.body.sizes === 'object' ? req.body.sizes : {};
+
+      if (name.length < 2) throw new HttpError(400, 'Enter a shoe name');
+      if (!ALLOWED_CATEGORIES.has(category)) throw new HttpError(400, 'Select a valid category');
+      if (!Number.isFinite(priceDollars) || priceDollars < 10 || priceDollars > 5000) {
+        throw new HttpError(400, 'Price must be between $10 and $5,000');
+      }
+      if (colorway.length < 2) throw new HttpError(400, 'Enter colorway details');
+      if (upperMaterial.length < 2) throw new HttpError(400, 'Enter upper material');
+      if (outsole.length < 2) throw new HttpError(400, 'Enter outsole specification');
+      if (!Number.isFinite(dropMm) || dropMm < 0 || dropMm > 30) {
+        throw new HttpError(400, 'Drop must be between 0 and 30 mm');
+      }
+      if (!Number.isFinite(weightG) || weightG < 100 || weightG > 1200) {
+        throw new HttpError(400, 'Weight must be between 100 and 1,200 g');
+      }
+      if (description.length < 10) throw new HttpError(400, 'Enter a short product description');
+      if (!imageUrl || (!imageUrl.startsWith('/') && !imageUrl.startsWith('http'))) {
+        throw new HttpError(400, 'Upload a shoe image or provide a valid image URL');
+      }
+
+      const priceCents = Math.round(priceDollars * 100);
+      const slug = makeSlug(name);
+
+      const createdShoe = runInTransaction(() => {
+        const info = db
+          .prepare(
+            `INSERT INTO shoes (
+              slug, name, category, price_cents, colorway, upper_material,
+              outsole, drop_mm, weight_g, description, image_url, is_featured, is_active
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+          )
+          .run(
+            slug,
+            name,
+            category,
+            priceCents,
+            colorway,
+            upperMaterial,
+            outsole,
+            Math.round(dropMm),
+            Math.round(weightG),
+            description,
+            imageUrl,
+            isFeatured
+          );
+
+        const shoeId = Number(info.lastInsertRowid);
+        const insertSize = db.prepare(
+          'INSERT INTO shoe_sizes (shoe_id, size_label, stock) VALUES (?, ?, ?)'
+        );
+
+        for (const label of DEFAULT_SIZES) {
+          const qty = Math.max(0, Math.min(999, Math.floor(Number(sizesInput[label] ?? 5))));
+          insertSize.run(shoeId, label, Number.isFinite(qty) ? qty : 5);
+        }
+
+        return getShoesWithSizes().find((s) => s.id === shoeId);
+      });
+
+      res.status(201).json({
+        shoe: createdShoe,
+        shoes: getShoesWithSizes(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/admin/shoes/:id', requireAdmin, (req, res, next) => {
+    try {
+      const shoeId = Number(req.params.id);
+      if (!Number.isInteger(shoeId)) throw new HttpError(400, 'Invalid shoe ID');
+
+      const existing = db.prepare('SELECT id FROM shoes WHERE id = ? AND is_active = 1').get(shoeId);
+      if (!existing) throw new HttpError(404, 'Shoe not found');
+
+      runInTransaction(() => {
+        if (req.body?.priceDollars !== undefined) {
+          const price = Number(req.body.priceDollars);
+          if (!Number.isFinite(price) || price < 10 || price > 5000) {
+            throw new HttpError(400, 'Price must be between $10 and $5,000');
+          }
+          db.prepare('UPDATE shoes SET price_cents = ? WHERE id = ?').run(
+            Math.round(price * 100),
+            shoeId
+          );
+        }
+
+        if (req.body?.sizes && typeof req.body.sizes === 'object') {
+          const upsertSize = db.prepare(
+            `INSERT INTO shoe_sizes (shoe_id, size_label, stock) VALUES (?, ?, ?)
+             ON CONFLICT(shoe_id, size_label) DO UPDATE SET stock = excluded.stock`
+          );
+          for (const [label, val] of Object.entries(req.body.sizes)) {
+            const qty = Math.max(0, Math.min(999, Math.floor(Number(val))));
+            if (Number.isFinite(qty)) {
+              upsertSize.run(shoeId, label, qty);
+            }
+          }
+        }
+      });
+
+      res.json({ shoes: getShoesWithSizes() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/admin/shoes/:id', requireAdmin, (req, res, next) => {
+    try {
+      const shoeId = Number(req.params.id);
+      if (!Number.isInteger(shoeId)) throw new HttpError(400, 'Invalid shoe ID');
+
+      const info = db.prepare('UPDATE shoes SET is_active = 0 WHERE id = ? AND is_active = 1').run(shoeId);
+      if (info.changes === 0) throw new HttpError(404, 'Shoe not found');
+
+      res.json({ shoes: getShoesWithSizes() });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/admin/orders/:orderNumber/status', requireAdmin, (req, res, next) => {
     try {
       const orderNumber = String(req.params.orderNumber || '').trim();
-      const updated = runInTransaction(() => {
+      const nextStatus = String(req.body?.status || '').trim();
+
+      if (!ALLOWED_ORDER_STATUSES.has(nextStatus)) {
+        throw new HttpError(400, 'Invalid order status');
+      }
+
+      runInTransaction(() => {
         const order = db.prepare('SELECT * FROM orders WHERE order_number = ?').get(orderNumber);
         if (!order) throw new HttpError(404, 'Order not found');
-        if (order.status === 'cancelled') {
-          throw new HttpError(400, 'Order is already cancelled');
-        }
 
-        const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id);
-        const restoreStock = db.prepare(
-          'UPDATE shoe_sizes SET stock = stock + ? WHERE shoe_id = ? AND size_label = ?'
-        );
-        for (const item of items) {
-          restoreStock.run(item.quantity, item.shoe_id, item.size_label);
-        }
-
-        if (order.payment_method === 'wallet' && order.wallet_id) {
-          const vaultWallet = db
-            .prepare("SELECT id FROM wallets WHERE handle = '@alder-vault'")
-            .get();
-          db.prepare('UPDATE wallets SET balance_cents = balance_cents + ? WHERE id = ?').run(
-            order.total_cents,
-            order.wallet_id
+        if (nextStatus === 'cancelled' && order.status !== 'cancelled') {
+          const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id);
+          const restoreStock = db.prepare(
+            'UPDATE shoe_sizes SET stock = stock + ? WHERE shoe_id = ? AND size_label = ?'
           );
-          if (vaultWallet) {
-            db.prepare('UPDATE wallets SET balance_cents = MAX(0, balance_cents - ?) WHERE id = ?').run(
-              order.total_cents,
-              vaultWallet.id
-            );
+          for (const item of items) {
+            restoreStock.run(item.quantity, item.shoe_id, item.size_label);
           }
-          db.prepare(
-            `INSERT INTO wallet_transactions
-              (reference_code, tx_type, from_wallet_id, to_wallet_id, amount_cents, note, status)
-             VALUES (?, 'refund', ?, ?, ?, ?, 'completed')`
-          ).run(
-            makeCode('TXN'),
-            vaultWallet ? vaultWallet.id : null,
-            order.wallet_id,
-            order.total_cents,
-            `Refund for cancelled order ${order.order_number}`
-          );
         }
 
-        db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(order.id);
-        return db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id);
+        db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(nextStatus, order.id);
       });
 
       res.json({
-        order: updated,
-        wallet: getWalletSnapshot(),
+        orders: getOrdersWithItems(100),
         shoes: getShoesWithSizes(),
-        orders: getOrdersWithItems(),
       });
     } catch (err) {
       next(err);

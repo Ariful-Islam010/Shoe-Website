@@ -6,7 +6,6 @@ import {
   Plus,
   Smartphone,
   Trash2,
-  Wallet,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -19,7 +18,6 @@ const PAYMENT_OPTIONS = [
   { id: 'nagad', label: 'Nagad', detail: 'Mobile wallet', icon: Smartphone },
   { id: 'cod', label: 'Cash on Delivery', detail: 'Pay on arrival', icon: Banknote },
   { id: 'card', label: 'Card', detail: 'Visa / Mastercard', icon: CreditCard },
-  { id: 'wallet', label: 'Member Wallet', detail: 'Store balance', icon: Wallet },
 ];
 
 function paymentMethodName(method) {
@@ -32,8 +30,6 @@ function paymentMethodName(method) {
       return 'Cash on Delivery';
     case 'card':
       return 'Card';
-    case 'wallet':
-      return 'Member Wallet';
     default:
       return method;
   }
@@ -43,7 +39,6 @@ export function BagDrawer({
   isOpen,
   onClose,
   bag,
-  walletBalanceCents,
   onUpdateQty,
   onRemoveItem,
   onPlaceOrder,
@@ -76,7 +71,6 @@ export function BagDrawer({
   const subtotalCents = bag.reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
   const shippingCents = bag.length === 0 ? 0 : subtotalCents >= 18000 ? 0 : 1200;
   const totalCents = subtotalCents + shippingCents;
-  const insufficientWallet = paymentMethod === 'wallet' && walletBalanceCents < totalCents;
 
   async function handleCheckout(e) {
     e.preventDefault();
@@ -163,12 +157,12 @@ export function BagDrawer({
                     Order {completedOrder.order_number}
                   </p>
                   <p className="mt-1.5 text-sm text-[#5e554a]">
-                    Thank you, {completedOrder.customer_name}. Your total of{' '}
+                    Thank you, {completedOrder.customer_name}. Your order of{' '}
                     <span className="font-mono tabular-nums text-[#1f1b16]">
                       {formatCurrency(completedOrder.total_cents)}
                     </span>{' '}
-                    is recorded under {paymentMethodName(completedOrder.payment_method)}
-                    {completedOrder.payment_reference ? ` (${completedOrder.payment_reference})` : ''}.
+                    is confirmed via {paymentMethodName(completedOrder.payment_method)}. Save your
+                    order number to track delivery anytime.
                   </p>
                   <button
                     type="button"
@@ -338,28 +332,15 @@ export function BagDrawer({
                                 setError('');
                               }}
                               className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 ${
-                                opt.id === 'wallet' ? 'col-span-2' : ''
-                              } ${
                                 selected
                                   ? 'border-[#1f1b16] bg-[#1f1b16] text-[#fdfbf7]'
                                   : 'border-[#1f1b16]/12 bg-[#f7f4ee] text-[#1f1b16] hover:border-[#1f1b16]/25'
                               }`}
                             >
-                              <div className="flex w-full items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                                  <Icon size={14} strokeWidth={1.5} />
-                                  <span>{opt.label}</span>
-                                </span>
-                                {opt.id === 'wallet' ? (
-                                  <span
-                                    className={`font-mono text-xs tabular-nums ${
-                                      selected ? 'text-[#fdfbf7]/80' : 'text-[#7b7266]'
-                                    }`}
-                                  >
-                                    {formatCurrency(walletBalanceCents)}
-                                  </span>
-                                ) : null}
-                              </div>
+                              <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                                <Icon size={14} strokeWidth={1.5} />
+                                <span>{opt.label}</span>
+                              </span>
                               <span
                                 className={`mt-1 text-xs ${
                                   selected ? 'text-[#fdfbf7]/75' : 'text-[#7b7266]'
@@ -423,19 +404,12 @@ export function BagDrawer({
                       </div>
                     </div>
 
-                    {insufficientWallet ? (
-                      <p className="text-xs text-[#dc2626]">
-                        Your Member Wallet balance is below the order total. Choose bKash, Nagad,
-                        Cash on Delivery, or add funds first
-                      </p>
-                    ) : null}
-
                     {error ? <p className="text-xs text-[#dc2626]">{error}</p> : null}
 
                     <motion.button
                       type="submit"
                       whileTap={{ scale: 0.98 }}
-                      disabled={submitting || insufficientWallet}
+                      disabled={submitting}
                       className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#b84a27] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:cursor-not-allowed disabled:bg-[#efe9df] disabled:text-[#7b7266]"
                     >
                       {submitting

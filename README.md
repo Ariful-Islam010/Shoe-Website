@@ -1,29 +1,25 @@
 # Alder & Sole
 
-Resoleable leather and crepe footwear storefront with full-stack inventory tracking, multi-method checkout (bKash, Nagad, Cash on Delivery, Card, and Member Wallet), and peer store-credit transfers.
+Resoleable leather and crepe footwear e-commerce storefront with real-time US size inventory, multi-method checkout (bKash, Nagad, Cash on Delivery, Card), customer order tracking, and a protected store administration portal.
 
-## Overview
+## Storefront & Admin Features
 
-Alder & Sole is built as a full-stack Node.js and React e-commerce application designed around a unified warm-stone visual system and restrained, physics-based UI motion. Product inventory by US size, member wallet balances, store-credit transfers, and customer orders persist across restarts using Node's built-in `node:sqlite` engine.
-
-### Core Features
-
-- **Footwear Catalog**: Filter by silhouette category (`Runner`, `Court`, `Trail`, `Loafer`, `Boot`, `Slip-On`), search by material or colorway, sort by price, and inspect full construction specifications (`upper`, `outsole`, `drop`, `weight`).
-- **Live Size Inventory**: Each shoe tracks per-size US stock (`US 7`–`US 12`). Stock decrements atomically at checkout and restores automatically upon order cancellation.
-- **Checkout Payment Methods**:
-  - **bKash**: Mobile wallet payment with bKash number verification.
-  - **Nagad**: Mobile wallet payment with Nagad number verification.
-  - **Cash on Delivery (COD)**: Pay upon courier delivery.
-  - **Card**: Visa / Mastercard payment option.
-  - **Member Wallet**: Instant checkout using store wallet balance.
-- **Member Wallet & Gift Transfers**: Top up balance via bKash, Nagad, or Card and send instant store credit to connected members (`@handle`).
-- **Order Tracking & Cancellation**: View itemized order history with payment details, delivery status, and one-click order cancellation with automatic stock restoration and wallet refund.
+- **Customer Storefront (`/`)**:
+  - Browse silhouettes by category (`Runner`, `Court`, `Trail`, `Loafer`, `Boot`, `Slip-On`), search by material or colorway, sort by price, and inspect full sole and upper specifications.
+  - Real-time per-size US inventory (`US 7`–`US 12`) backed by SQLite.
+  - Shopping bag checkout supporting **bKash**, **Nagad**, **Cash on Delivery (COD)**, and **Card**.
+  - Private customer **Order Tracking** lookup by Order Number and optional mobile verification.
+- **Store Admin Portal (`/admin`)**:
+  - Protected administrator login (`POST /api/admin/login`).
+  - Manually publish new shoes with custom photo uploads (`/uploads/*`) or image URLs, material specs, pricing, and per-size stock quantities.
+  - Manage catalog inventory and remove discontinued silhouettes.
+  - Private order & payment records dashboard with status management (`Confirmed`, `Pending COD`, `Packed`, `Shipped`, `Delivered`, `Cancelled`).
 
 ## Tech Stack
 
 - **Frontend**: React 19, Vite 6, Tailwind CSS v4, Motion (`motion/react`), Lucide Icons
 - **Backend**: Node.js 24 LTS, Express 5, `compression`
-- **Database**: Built-in `node:sqlite` (`DatabaseSync`) with ACID transactions (`BEGIN IMMEDIATE` / `COMMIT`)
+- **Database**: Built-in `node:sqlite` (`DatabaseSync`) with ACID transactions
 
 ## Local Development
 
@@ -45,25 +41,14 @@ npm run verify
 npm start
 ```
 
-## API Endpoints
+## Environment Variables
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Service and catalog health check |
-| `GET` | `/api/shoes` | List shoes with live per-size stock |
-| `GET` | `/api/wallet` | Member wallet, contacts, and account activity |
-| `POST` | `/api/wallet/topup` | Deposit funds (`$5`–`$2,000`) |
-| `POST` | `/api/wallet/send` | Atomic member-to-member store credit transfer |
-| `GET` | `/api/orders` | List orders with line items and payment details |
-| `POST` | `/api/orders` | Place order (`bkash`, `nagad`, `cod`, `card`, `wallet`) |
-| `POST` | `/api/orders/:orderNumber/cancel` | Cancel order, restore stock, and refund wallet |
+- `PORT`: Server port (defaults to `3000`, set automatically by Azure App Service)
+- `DB_PATH`: SQLite file path (defaults to `/home/data/alder-sole.db` on Azure)
+- `UPLOADS_DIR`: Directory for admin-uploaded shoe images (defaults to `/home/data/uploads` on Azure)
+- `ADMIN_PASSWORD`: Passcode for `/admin` store portal
+- `TOKEN_SECRET`: Signing secret for admin session tokens
 
 ## Free-Tier Azure Deployment
 
-Configured to run at **$0.00/month** on **Azure App Service (F1 Free Tier, Linux, Node 24 LTS)** with persistent SQLite storage mapped to `/home/data/alder-sole.db`.
-
-Required App Settings on Azure:
-
-- `NODE_ENV=production`
-- `DB_PATH=/home/data/alder-sole.db`
-- `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`
+Configured to run at **$0.00/month** on **Azure App Service (F1 Free Tier, Linux, Node 24 LTS)** with persistent storage on `/home/data`.
