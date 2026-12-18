@@ -1,9 +1,15 @@
 import { ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from 'motion/react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
 import { BagDrawer } from './components/BagDrawer';
-import { Hero3DViewer } from './components/Hero3DViewer';
 import { EASE_OUT, FadeRise } from './components/MotionPrimitives';
 import { ShoeCard } from './components/ShoeCard';
 import { ShoeDetailModal } from './components/ShoeDetailModal';
@@ -22,12 +28,72 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
+function MovingHeroShoe() {
+  const shouldReduceMotion = useReducedMotion();
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const rotateX = useSpring(rawY, { stiffness: 120, damping: 20 });
+  const rotateY = useSpring(rawX, { stiffness: 120, damping: 20 });
+
+  function handlePointerMove(e) {
+    if (shouldReduceMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    rawX.set(px * 8);
+    rawY.set(-py * 6);
+  }
+
+  function handlePointerLeave() {
+    rawX.set(0);
+    rawY.set(0);
+  }
+
+  return (
+    <motion.div
+      onMouseMove={handlePointerMove}
+      onMouseLeave={handlePointerLeave}
+      style={shouldReduceMotion ? undefined : { perspective: 1000, rotateX, rotateY }}
+      className="relative overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#efe9df]/40"
+    >
+      <div className="aspect-[4/3] w-full overflow-hidden">
+        <motion.img
+          src="/images/hero-shoe.jpg"
+          alt="Alder & Sole oatmeal suede and natural crepe sneaker on warm limestone"
+          animate={
+            shouldReduceMotion
+              ? undefined
+              : {
+                  scale: [1.04, 1.08, 1.04],
+                  x: [-8, 8, -8],
+                  y: [-4, 4, -4],
+                }
+          }
+          transition={
+            shouldReduceMotion
+              ? undefined
+              : {
+                  duration: 9,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }
+          }
+          className="h-full w-full object-cover will-change-transform"
+        />
+      </div>
+      <div className="flex items-center justify-between border-t border-[#1f1b16]/10 bg-[#fdfbf7]/92 px-5 py-3.5 font-mono text-xs text-[#5e554a]">
+        <span>Oatmeal Suede / Crepe</span>
+        <span className="tabular-nums text-[#1f1b16]">$185.00</span>
+      </div>
+    </motion.div>
+  );
+}
+
 export default function App() {
   const [route, setRoute] = useState(() =>
     window.location.pathname.startsWith('/admin') ? 'admin' : 'store'
   );
 
-  const heroRef = useRef(null);
   const [shoes, setShoes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -259,13 +325,10 @@ export default function App() {
         </header>
 
         <main id="top">
-          {/* 3D Hero Split (on mobile, 3D shoe sits cleanly above text) */}
-          <section
-            ref={heroRef}
-            className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8"
-          >
+          {/* Hero Split with Animated Studio Shoe Cover */}
+          <section className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8">
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-              <div className="order-last lg:order-first lg:col-span-6">
+              <div className="lg:col-span-6">
                 <FadeRise>
                   <h1
                     style={{ fontFamily: 'var(--font-serif)' }}
@@ -292,9 +355,9 @@ export default function App() {
                 </FadeRise>
               </div>
 
-              <div className="order-first lg:order-last lg:col-span-6">
+              <div className="lg:col-span-6">
                 <FadeRise delay={0.06}>
-                  <Hero3DViewer heroRef={heroRef} />
+                  <MovingHeroShoe />
                 </FadeRise>
               </div>
             </div>

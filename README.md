@@ -1,12 +1,11 @@
 # Alder & Sole
 
-Resoleable leather and crepe footwear e-commerce storefront with an interactive 3D construction showcase, real-time US size inventory, multi-method checkout (bKash, Nagad, Cash on Delivery, Card), and a protected store administration portal.
+Resoleable leather and crepe footwear e-commerce storefront with real-time US size inventory, multi-method checkout (bKash, Nagad, Cash on Delivery, Card), and a protected store administration portal.
 
 ## Storefront & Admin Features
 
 - **Customer Storefront (`/`)**:
   - Browse silhouettes by category (`Runner`, `Court`, `Trail`, `Loafer`, `Boot`, `Slip-On`), search by material or colorway, sort by price, and inspect full sole and upper specifications.
-  - Interactive **3D Construction Story** built with Three.js, React Three Fiber, and GSAP ScrollTrigger (`scrub: 1`) demonstrating the four resoleable footwear layers (`Upper`, `Cork Footbed`, `Leather Midsole`, `Gum Outsole`) with `prefers-reduced-motion` support and a static SVG fallback.
   - Real-time per-size US inventory (`US 7`–`US 12`) backed by SQLite.
   - Shopping bag checkout supporting **bKash**, **Nagad**, **Cash on Delivery (COD)**, and **Card**.
 - **Store Admin Portal (`/admin`)**:
@@ -17,7 +16,7 @@ Resoleable leather and crepe footwear e-commerce storefront with an interactive 
 
 ## Tech Stack
 
-- **Frontend**: React 19, Vite 6, Tailwind CSS v4, Three.js, React Three Fiber v9, GSAP ScrollTrigger, Motion (`motion/react`), Lucide Icons
+- **Frontend**: React 19, Vite 6, Tailwind CSS v4, Motion (`motion/react`), Lucide Icons
 - **Backend**: Node.js 24 LTS, Express 5, `compression`
 - **Database**: Built-in `node:sqlite` (`DatabaseSync`) with ACID transactions
 
