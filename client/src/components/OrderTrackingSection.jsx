@@ -67,8 +67,7 @@ export function OrderTrackingSection({ myRecentOrders }) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <p className="font-mono text-xs text-[#7b7266]">Order lookup</p>
-            <h2 className="mt-2 text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
+            <h2 className="text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
               Track your order
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[#5e554a]">
@@ -99,14 +98,15 @@ export function OrderTrackingSection({ myRecentOrders }) {
 
                 <div>
                   <label htmlFor="track-phone" className="block text-xs text-[#5e554a]">
-                    Mobile number (optional)
+                    Mobile number
                   </label>
                   <input
                     id="track-phone"
                     type="tel"
+                    required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="01711-000412"
+                    placeholder="Last 4+ digits (e.g. 0412)"
                     className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
                   />
                 </div>
@@ -124,7 +124,7 @@ export function OrderTrackingSection({ myRecentOrders }) {
                   disabled={loading}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#1f1b16] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26] disabled:opacity-50"
                 >
-                  <Search size={15} strokeWidth={1.5} />
+                  <Search size={16} strokeWidth={1.5} />
                   <span>{loading ? 'Checking' : 'Check status'}</span>
                 </motion.button>
               </div>
@@ -134,7 +134,7 @@ export function OrderTrackingSection({ myRecentOrders }) {
               <div className="mt-4 rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <Truck size={18} strokeWidth={1.5} className="text-[#b84a27]" />
+                    <Truck size={16} strokeWidth={1.5} className="text-[#b84a27]" />
                     <span className="font-mono text-sm font-medium text-[#1f1b16]">
                       {trackedOrder.order_number}
                     </span>
@@ -186,7 +186,7 @@ export function OrderTrackingSection({ myRecentOrders }) {
             {myRecentOrders.length > 0 ? (
               <div className="mt-4 rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5">
                 <div className="flex items-center gap-2 text-xs font-medium text-[#1f1b16]">
-                  <Package size={15} strokeWidth={1.5} className="text-[#7b7266]" />
+                  <Package size={16} strokeWidth={1.5} className="text-[#7b7266]" />
                   <span>Orders placed on this device</span>
                 </div>
                 <div className="mt-3 divide-y divide-[#1f1b16]/8">
@@ -196,7 +196,7 @@ export function OrderTrackingSection({ myRecentOrders }) {
                       className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
                     >
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 size={14} strokeWidth={1.5} className="text-[#16a34a]" />
+                        <CheckCircle2 size={16} strokeWidth={1.5} className="text-[#16a34a]" />
                         <button
                           type="button"
                           onClick={() => {

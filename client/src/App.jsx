@@ -218,15 +218,12 @@ export default function App() {
                   strokeDasharray="2.5 3"
                 />
               </svg>
-              <span className="text-base font-medium tracking-[-0.01em]">Alder &amp; Sole</span>
+              <span className="text-base font-medium">Alder &amp; Sole</span>
             </a>
 
             <nav className="hidden items-center gap-7 text-sm text-[#5e554a] md:flex">
               <a href="#collection" className="transition-colors duration-150 hover:text-[#1f1b16]">
                 Collection
-              </a>
-              <a href="#materials" className="transition-colors duration-150 hover:text-[#1f1b16]">
-                Materials
               </a>
               <a href="#track-order" className="transition-colors duration-150 hover:text-[#1f1b16]">
                 Track order
@@ -240,7 +237,7 @@ export default function App() {
                 onClick={() => setBagOpen(true)}
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#1f1b16] px-3.5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26]"
               >
-                <ShoppingBag size={15} strokeWidth={1.5} />
+                <ShoppingBag size={16} strokeWidth={1.5} />
                 <span>Bag</span>
                 <span className="font-mono text-xs tabular-nums text-[#fdfbf7]/80">
                   {bagCount}
@@ -276,13 +273,6 @@ export default function App() {
                     Collection
                   </a>
                   <a
-                    href="#materials"
-                    onClick={() => setMobileNavOpen(false)}
-                    className="rounded-lg px-2 py-2 hover:bg-[#efe9df]"
-                  >
-                    Materials
-                  </a>
-                  <a
                     href="#track-order"
                     onClick={() => setMobileNavOpen(false)}
                     className="rounded-lg px-2 py-2 hover:bg-[#efe9df]"
@@ -297,16 +287,13 @@ export default function App() {
 
         <main id="top">
           {/* Hero Split */}
-          <section className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 md:pt-20 md:pb-24 lg:px-8">
+          <section className="mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6 md:pt-16 md:pb-20 lg:px-8">
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="lg:col-span-6">
                 <FadeRise>
-                  <p className="font-mono text-xs text-[#7b7266]">
-                    Last 04 · Resoleable leather &amp; crepe footwear
-                  </p>
                   <h1
                     style={{ fontFamily: 'var(--font-serif)' }}
-                    className="mt-4 text-5xl leading-[1.03] font-normal tracking-[-0.025em] text-[#1f1b16] sm:text-6xl lg:text-[68px]"
+                    className="text-[40px] leading-[1.04] font-normal tracking-[-0.025em] text-[#1f1b16] sm:text-6xl lg:text-[68px]"
                   >
                     Footwear built to be resoled, worn daily
                   </h1>
@@ -345,39 +332,11 @@ export default function App() {
                       className="aspect-[4/3] w-full object-cover"
                     />
                     <div className="flex items-center justify-between border-t border-[#1f1b16]/10 bg-[#fdfbf7]/92 px-5 py-3.5 font-mono text-xs text-[#5e554a]">
-                      <span>Archive silhouette · Oatmeal / Crepe</span>
+                      <span>Oatmeal Suede / Crepe</span>
                       <span className="tabular-nums text-[#1f1b16]">$185.00</span>
                     </div>
                   </div>
                 </FadeRise>
-              </div>
-            </div>
-
-            {/* Quiet Craft Spec Strip */}
-            <div className="stitch-divider mt-14 grid grid-cols-2 gap-6 pt-8 md:grid-cols-4">
-              <div>
-                <p className="font-mono text-xs text-[#7b7266]">Construction</p>
-                <p className="mt-1 text-sm font-medium text-[#1f1b16]">
-                  Goodyear &amp; sidewall stitch
-                </p>
-              </div>
-              <div>
-                <p className="font-mono text-xs text-[#7b7266]">Outsoles</p>
-                <p className="mt-1 text-sm font-medium text-[#1f1b16]">
-                  Plantation crepe &amp; Vibram
-                </p>
-              </div>
-              <div>
-                <p className="font-mono text-xs text-[#7b7266]">Payment</p>
-                <p className="mt-1 text-sm font-medium text-[#1f1b16]">
-                  bKash, Nagad, Card &amp; COD
-                </p>
-              </div>
-              <div>
-                <p className="font-mono text-xs text-[#7b7266]">Dispatch</p>
-                <p className="mt-1 text-sm font-medium text-[#1f1b16]">
-                  24h Dhaka &amp; nationwide courier
-                </p>
               </div>
             </div>
           </section>
@@ -387,8 +346,7 @@ export default function App() {
             <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                 <div>
-                  <p className="font-mono text-xs text-[#7b7266]">Footwear catalog</p>
-                  <h2 className="mt-2 text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
+                  <h2 className="text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
                     The collection
                   </h2>
                 </div>
@@ -396,7 +354,7 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative">
                     <Search
-                      size={15}
+                      size={16}
                       strokeWidth={1.5}
                       className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#7b7266]"
                     />
@@ -509,65 +467,6 @@ export default function App() {
             </div>
           </section>
 
-          {/* Materials & Construction Spec Section */}
-          <section id="materials" className="border-t border-[#1f1b16]/10 bg-[#fdfbf7] py-16 md:py-24">
-            <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-              <div className="grid gap-10 lg:grid-cols-12">
-                <div className="lg:col-span-5">
-                  <p className="font-mono text-xs text-[#7b7266]">Material ledger</p>
-                  <h2 className="mt-2 text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
-                    Built in layers that come apart cleanly
-                  </h2>
-                  <p className="mt-3 text-base leading-relaxed text-[#5e554a]">
-                    Most cemented sneakers end in landfill once the outsole wears flat. Every Alder
-                    &amp; Sole pair locks upper to sole with mechanical thread so a local cobbler
-                    can swap the tread in under an hour.
-                  </p>
-                </div>
-
-                <div className="lg:col-span-7">
-                  <div className="divide-y divide-[#1f1b16]/10 rounded-2xl border border-[#1f1b16]/10 bg-[#f7f4ee]">
-                    {[
-                      {
-                        layer: '01 · Upper',
-                        title: '1.6mm Tuscan calfskin & waxed suede',
-                        detail: 'Drum-dyed without heavy plastic topcoats so creases age evenly.',
-                      },
-                      {
-                        layer: '02 · Footbed',
-                        title: '4mm Portuguese granulated cork',
-                        detail: 'Compresses gradually to match your arch and heel pressure map.',
-                      },
-                      {
-                        layer: '03 · Midsole',
-                        title: 'Vegetable-tanned leather board',
-                        detail: 'Absorbs moisture across long walks without synthetic foam collapse.',
-                      },
-                      {
-                        layer: '04 · Outsole',
-                        title: 'Sidewall-stitched gum & Vibram Megagrip',
-                        detail: 'Stitched through a 360-degree channel so soles can be replaced twice.',
-                      },
-                    ].map((row) => (
-                      <div
-                        key={row.layer}
-                        className="grid gap-2 p-5 sm:grid-cols-12 sm:items-baseline"
-                      >
-                        <span className="font-mono text-xs text-[#7b7266] sm:col-span-3">
-                          {row.layer}
-                        </span>
-                        <div className="sm:col-span-9">
-                          <h3 className="text-sm font-medium text-[#1f1b16]">{row.title}</h3>
-                          <p className="mt-1 text-sm text-[#5e554a]">{row.detail}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
           {/* Customer Order Lookup */}
           <OrderTrackingSection myRecentOrders={myRecentOrders} />
         </main>
@@ -578,15 +477,12 @@ export default function App() {
             <div>
               <p className="text-sm font-medium text-[#1f1b16]">Alder &amp; Sole</p>
               <p className="mt-1 text-xs text-[#7b7266]">
-                Resoleable leather and crepe footwear · Dhaka &amp; worldwide dispatch.
+                Leather and crepe footwear · Dhaka &amp; nationwide delivery
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-6 text-xs text-[#7b7266]">
               <a href="#collection" className="hover:text-[#1f1b16]">
                 Collection
-              </a>
-              <a href="#materials" className="hover:text-[#1f1b16]">
-                Materials
               </a>
               <a href="#track-order" className="hover:text-[#1f1b16]">
                 Track order

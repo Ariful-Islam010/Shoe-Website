@@ -1,0 +1,47 @@
+name: Deploy Alder & Sole to Azure
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend bundle
+        run: npm run build
+
+      - name: Run verification checks
+        run: npm run verify
+
+      - name: Prepare deployment package
+        run: |
+          npm prune --omit=dev
+          mkdir -p deploy
+          cp package.json package-lock.json deploy/
+          cp -r server dist node_modules deploy/
+
+      - name: Deploy to Azure Web App
+        if: env.PUBLISH_PROFILE != ''
+        env:
+          PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: alder-sole-store
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./deploy

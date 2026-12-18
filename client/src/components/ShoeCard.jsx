@@ -30,13 +30,13 @@ export function ShoeCard({ shoe, index, onAddToBag, onInspect }) {
       <button
         type="button"
         onClick={() => onInspect(shoe)}
-        className="relative mb-4 block aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#f7f4ee] text-left focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
+        className="relative mb-4 block aspect-[4/3] w-full overflow-hidden rounded-lg bg-[#f7f4ee] text-left focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
       >
         <img
           src={shoe.image_url}
           alt={`${shoe.name} in ${shoe.colorway}`}
           loading={index < 3 ? 'eager' : 'lazy'}
-          className="h-full w-full object-cover object-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02]"
+          className="h-full w-full object-cover object-center"
         />
         <span className="absolute top-3 left-3 rounded-md border border-[#1f1b16]/10 bg-[#fdfbf7]/90 px-2.5 py-1 font-mono text-xs text-[#5e554a]">
           {shoe.category}

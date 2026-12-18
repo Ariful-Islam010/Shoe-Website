@@ -38,6 +38,8 @@ try {
 
   const htmlRes = await fetch(`${baseUrl}/`);
   assert.equal(htmlRes.status, 200);
+  assert.equal(htmlRes.headers.get('x-frame-options'), 'DENY');
+  assert.ok(htmlRes.headers.get('content-security-policy'));
 
   // 2. Catalog
   const shoesRes = await jsonReq('/api/shoes');
@@ -79,12 +81,18 @@ try {
   assert.equal(codOrder.data.order.payment_method, 'cod');
   assert.equal(codOrder.data.order.status, 'pending_cod');
 
-  // 4. Customer Order Lookup
+  // 4. Customer Order Lookup (requires matching phone digits & masks PII)
+  const missingPhoneLookup = await jsonReq(
+    `/api/orders/lookup?orderNumber=${encodeURIComponent(bkashOrder.data.order.order_number)}`
+  );
+  assert.equal(missingPhoneLookup.status, 400);
+
   const lookup = await jsonReq(
     `/api/orders/lookup?orderNumber=${encodeURIComponent(bkashOrder.data.order.order_number)}&phone=3344`
   );
   assert.equal(lookup.status, 200);
   assert.equal(lookup.data.order.order_number, bkashOrder.data.order.order_number);
+  assert.equal(lookup.data.order.payment_reference, '••••3344');
 
   const badLookup = await jsonReq(
     `/api/orders/lookup?orderNumber=${encodeURIComponent(bkashOrder.data.order.order_number)}&phone=9999`
@@ -117,6 +125,16 @@ try {
   assert.ok(overview.data.orders.length >= 3);
 
   // 7. Admin Image Upload + Manual Add Product
+  const fakeUploadRes = await jsonReq('/api/admin/upload', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({
+      filename: 'fake.png',
+      dataUrl: `data:image/png;base64,${Buffer.from('not-a-png-file-content').toString('base64')}`,
+    }),
+  });
+  assert.equal(fakeUploadRes.status, 400);
+
   const tinyPngBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
   const uploadRes = await jsonReq('/api/admin/upload', {
@@ -129,6 +147,24 @@ try {
   });
   assert.equal(uploadRes.status, 201);
   assert.ok(uploadRes.data.imageUrl.startsWith('/uploads/'));
+
+  const badImgUrlShoe = await jsonReq('/api/admin/shoes', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({
+      name: 'Unsafe URL Shoe',
+      category: 'Loafer',
+      priceDollars: 230,
+      colorway: 'Walnut / Gum',
+      upperMaterial: 'Full-grain calfskin',
+      outsole: 'Goodyear-welted Vibram',
+      dropMm: 10,
+      weightG: 370,
+      description: 'Hand-lasted leather derby built with a storm welt.',
+      imageUrl: '//evil.example/track.png',
+    }),
+  });
+  assert.equal(badImgUrlShoe.status, 400);
 
   const addShoe = await jsonReq('/api/admin/shoes', {
     method: 'POST',

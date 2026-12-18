@@ -147,7 +147,7 @@ export function BagDrawer({
                 <div className="rounded-xl border border-[#1f1b16]/12 bg-[#f7f4ee] p-5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-xs font-medium text-[#1f1b16]">
-                      <CheckCircle2 size={15} strokeWidth={1.5} className="text-[#16a34a]" />
+                      <CheckCircle2 size={16} strokeWidth={1.5} className="text-[#16a34a]" />
                       <span>
                         {completedOrder.payment_method === 'cod'
                           ? 'Cash on Delivery confirmed'
@@ -273,7 +273,7 @@ export function BagDrawer({
                               onClick={() => onUpdateQty(item.shoeId, item.sizeLabel, -1)}
                               className="inline-flex h-7 w-7 items-center justify-center text-[#5e554a] hover:text-[#1f1b16]"
                             >
-                              <Minus size={13} strokeWidth={1.5} />
+                              <Minus size={16} strokeWidth={1.5} />
                             </button>
                             <span className="w-7 text-center font-mono text-xs tabular-nums">
                               {item.quantity}
@@ -284,7 +284,7 @@ export function BagDrawer({
                               onClick={() => onUpdateQty(item.shoeId, item.sizeLabel, 1)}
                               className="inline-flex h-7 w-7 items-center justify-center text-[#5e554a] hover:text-[#1f1b16]"
                             >
-                              <Plus size={13} strokeWidth={1.5} />
+                              <Plus size={16} strokeWidth={1.5} />
                             </button>
                           </div>
 
@@ -294,7 +294,7 @@ export function BagDrawer({
                             aria-label={`Remove ${item.name}`}
                             className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#7b7266] hover:bg-[#efe9df] hover:text-[#dc2626]"
                           >
-                            <Trash2 size={14} strokeWidth={1.5} />
+                            <Trash2 size={16} strokeWidth={1.5} />
                           </button>
                         </div>
                       </div>
@@ -394,7 +394,7 @@ export function BagDrawer({
                               }`}
                             >
                               <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                                <Icon size={14} strokeWidth={1.5} />
+                                <Icon size={16} strokeWidth={1.5} />
                                 <span>{opt.label}</span>
                               </span>
                               <span

@@ -23,8 +23,8 @@ const ALLOWED_ORDER_STATUSES = new Set([
 const ALLOWED_CATEGORIES = new Set(['Runner', 'Court', 'Trail', 'Loafer', 'Boot', 'Slip-On']);
 const DEFAULT_SIZES = ['US 7', 'US 8', 'US 9', 'US 10', 'US 11', 'US 12'];
 
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'AlderAdmin2026';
-const TOKEN_SECRET = process.env.TOKEN_SECRET || 'alder-sole-admin-signing-key-2026';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const TOKEN_SECRET = process.env.TOKEN_SECRET || crypto.randomBytes(32).toString('hex');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -33,8 +33,102 @@ class HttpError extends Error {
   }
 }
 
+function safeEqualText(a, b) {
+  const hashA = crypto.createHash('sha256').update(String(a)).digest();
+  const hashB = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function createRateLimiter({ windowMs, maxAttempts, message }) {
+  const hits = new Map();
+  return (req, _res, next) => {
+    const now = Date.now();
+    if (hits.size > 5000) {
+      for (const [k, entry] of hits) {
+        if (entry.resetAt <= now) hits.delete(k);
+      }
+      if (hits.size > 5000) hits.clear();
+    }
+    const key = req.ip || 'unknown';
+    const current = hits.get(key);
+    if (!current || current.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    current.count += 1;
+    if (current.count > maxAttempts) {
+      return next(new HttpError(429, message));
+    }
+    next();
+  };
+}
+
+function isValidImageBytes(buffer, ext) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+  if (ext === 'png') {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+  if (ext === 'jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (ext === 'webp') {
+    return (
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  return false;
+}
+
+function isSafeImageUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  if (rawUrl.startsWith('/')) {
+    return (
+      !rawUrl.startsWith('//') &&
+      !rawUrl.includes('..') &&
+      (rawUrl.startsWith('/uploads/') || rawUrl.startsWith('/images/'))
+    );
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function maskAddress(address) {
+  const parts = String(address || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return `••••, ${parts.slice(-2).join(', ')}`;
+  }
+  return 'Confirmed delivery address on file';
+}
+
+function maskPaymentReference(method, reference) {
+  if (method === 'cod') return 'Pay on delivery';
+  if (method === 'card') return reference;
+  const digits = String(reference || '').replace(/\D/g, '');
+  if (digits.length >= 4) {
+    return `••••${digits.slice(-4)}`;
+  }
+  return 'Verified wallet';
+}
+
 function makeCode(prefix) {
-  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
   const ts = Date.now().toString().slice(-4);
   return `${prefix}-${ts}-${rand}`;
 }
@@ -158,18 +252,36 @@ export function createApp() {
   initDatabase();
 
   const app = express();
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(compression());
   app.use(express.json({ limit: '6mb' }));
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    );
     next();
   });
 
+  const lookupLimiter = createRateLimiter({
+    windowMs: 5 * 60 * 1000,
+    maxAttempts: 30,
+    message: 'Too many order lookup requests. Please wait a few minutes',
+  });
+
+  const adminLoginLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxAttempts: 10,
+    message: 'Too many login attempts. Please wait 15 minutes',
+  });
+
   // Serve admin-uploaded shoe photography
-  app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d' }));
+  app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d', dotfiles: 'deny', index: false }));
 
   app.get('/api/health', (req, res) => {
     const check = db.prepare('SELECT COUNT(*) AS shoeCount FROM shoes WHERE is_active = 1').get();
@@ -345,14 +457,18 @@ export function createApp() {
     }
   });
 
-  // Customer Order Tracking (only matches specific order number + optional phone verification)
-  app.get('/api/orders/lookup', (req, res, next) => {
+  // Customer Order Tracking (requires order number and matching mobile digits)
+  app.get('/api/orders/lookup', lookupLimiter, (req, res, next) => {
     try {
       const orderNumber = String(req.query.orderNumber || '').trim().toUpperCase();
       const phone = String(req.query.phone || '').trim();
+      const cleanQueryPhone = phone.replace(/\D/g, '');
 
       if (!orderNumber) {
         throw new HttpError(400, 'Enter your order number to track status');
+      }
+      if (cleanQueryPhone.length < 4) {
+        throw new HttpError(400, 'Enter at least the last 4 digits of your mobile number');
       }
 
       const order = db
@@ -363,16 +479,10 @@ export function createApp() {
         )
         .get(orderNumber);
 
-      if (!order) {
-        throw new HttpError(404, `No order found matching ${orderNumber}`);
-      }
-
-      if (phone) {
-        const cleanQueryPhone = phone.replace(/\D/g, '');
-        const cleanOrderPhone = String(order.customer_phone || '').replace(/\D/g, '');
-        if (cleanQueryPhone && cleanOrderPhone && !cleanOrderPhone.endsWith(cleanQueryPhone.slice(-6))) {
-          throw new HttpError(404, 'Order number and mobile number did not match');
-        }
+      const cleanOrderPhone = String(order?.customer_phone || '').replace(/\D/g, '');
+      const phoneSuffix = cleanQueryPhone.slice(-Math.min(cleanQueryPhone.length, 10));
+      if (!order || !cleanOrderPhone || !cleanOrderPhone.endsWith(phoneSuffix)) {
+        throw new HttpError(404, 'No matching order found');
       }
 
       const items = db
@@ -382,7 +492,6 @@ export function createApp() {
         )
         .all(order.id);
 
-      // Mask customer phone slightly for privacy on public lookup
       const maskedPhone = order.customer_phone
         ? order.customer_phone.replace(/(\d{3})\d+(\d{3})$/, '$1••••$2')
         : '';
@@ -391,6 +500,8 @@ export function createApp() {
         order: {
           ...order,
           customer_phone: maskedPhone,
+          shipping_address: maskAddress(order.shipping_address),
+          payment_reference: maskPaymentReference(order.payment_method, order.payment_reference),
           items,
         },
       });
@@ -400,10 +511,13 @@ export function createApp() {
   });
 
   // ==================== ADMIN PORTAL API ====================
-  app.post('/api/admin/login', (req, res, next) => {
+  app.post('/api/admin/login', adminLoginLimiter, (req, res, next) => {
     try {
+      if (!ADMIN_PASSWORD) {
+        throw new HttpError(503, 'Admin passcode is not configured on the server');
+      }
       const password = String(req.body?.password || '');
-      if (!password || password !== ADMIN_PASSWORD) {
+      if (!password || !safeEqualText(password, ADMIN_PASSWORD)) {
         throw new HttpError(401, 'Invalid admin passcode');
       }
       res.json({ token: signAdminToken() });
@@ -446,6 +560,9 @@ export function createApp() {
       if (buffer.length > 4 * 1024 * 1024) {
         throw new HttpError(400, 'Image must be under 4 MB');
       }
+      if (!isValidImageBytes(buffer, ext)) {
+        throw new HttpError(400, 'Uploaded file content does not match a valid PNG, JPG, or WebP image');
+      }
       const filename = `shoe-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
       fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
       res.status(201).json({ imageUrl: `/uploads/${filename}` });
@@ -484,8 +601,8 @@ export function createApp() {
         throw new HttpError(400, 'Weight must be between 100 and 1,200 g');
       }
       if (description.length < 10) throw new HttpError(400, 'Enter a short product description');
-      if (!imageUrl || (!imageUrl.startsWith('/') && !imageUrl.startsWith('http'))) {
-        throw new HttpError(400, 'Upload a shoe image or provide a valid image URL');
+      if (!isSafeImageUrl(imageUrl)) {
+        throw new HttpError(400, 'Upload a shoe image or provide a valid HTTPS image URL');
       }
 
       const priceCents = Math.round(priceDollars * 100);

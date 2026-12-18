@@ -49,6 +49,11 @@ npm start
 - `ADMIN_PASSWORD`: Passcode for `/admin` store portal
 - `TOKEN_SECRET`: Signing secret for admin session tokens
 
-## Free-Tier Azure Deployment
+## Free-Tier Azure Deployment & CI/CD
+
+- **Live Storefront:** https://alder-sole-store.azurewebsites.net/
+- **Admin Portal:** https://alder-sole-store.azurewebsites.net/admin
 
 Configured to run at **$0.00/month** on **Azure App Service (F1 Free Tier, Linux, Node 24 LTS)** with persistent storage on `/home/data`.
+
+Pushing to `main` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml) to build, run `npm run verify`, and deploy automatically when the `AZURE_WEBAPP_PUBLISH_PROFILE` repository secret is configured.

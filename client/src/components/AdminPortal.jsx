@@ -236,7 +236,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
             className="mt-6 rounded-2xl border border-[#1f1b16]/12 bg-[#fdfbf7] p-6"
           >
             <div className="flex items-center gap-2.5 text-[#1f1b16]">
-              <Lock size={18} strokeWidth={1.5} className="text-[#b84a27]" />
+              <Lock size={16} strokeWidth={1.5} className="text-[#b84a27]" />
               <h1 className="text-xl font-medium">Store Admin</h1>
             </div>
             <p className="mt-2 text-sm text-[#5e554a]">
@@ -292,7 +292,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
               onClick={onBackToStore}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1f1b16]/12 bg-[#f7f4ee] px-3 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df]"
             >
-              <ArrowLeft size={14} strokeWidth={1.5} />
+              <ArrowLeft size={16} strokeWidth={1.5} />
               <span>Storefront</span>
             </button>
             <span className="text-base font-medium">Alder &amp; Sole Admin</span>
@@ -303,7 +303,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
             onClick={handleLogout}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1f1b16]/12 px-3 text-xs font-medium text-[#5e554a] hover:bg-[#efe9df] hover:text-[#1f1b16]"
           >
-            <LogOut size={14} strokeWidth={1.5} />
+            <LogOut size={16} strokeWidth={1.5} />
             <span>Sign out</span>
           </button>
         </div>
@@ -504,7 +504,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                   className="h-10 flex-1 rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-xs text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
                 />
                 <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[#1f1b16]/14 bg-[#efe9df] px-3 text-xs font-medium text-[#1f1b16] hover:bg-[#e5ddd0]">
-                  <Upload size={14} strokeWidth={1.5} />
+                  <Upload size={16} strokeWidth={1.5} />
                   <span>{uploadingImage ? 'Uploading' : 'Upload'}</span>
                   <input
                     type="file"
@@ -537,7 +537,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
             <div className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-6">
               {SIZES.map((label) => (
                 <div key={label}>
-                  <label className="block font-mono text-[11px] text-[#7b7266]">{label}</label>
+                  <label className="block font-mono text-xs text-[#7b7266]">{label}</label>
                   <input
                     type="number"
                     min="0"
@@ -611,7 +611,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                         aria-label={`Remove ${shoe.name}`}
                         className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#1f1b16]/12 px-2.5 text-xs text-[#5e554a] hover:border-[#dc2626]/30 hover:text-[#dc2626]"
                       >
-                        <Trash2 size={13} strokeWidth={1.5} />
+                        <Trash2 size={16} strokeWidth={1.5} />
                         <span>Remove</span>
                       </button>
                     </td>
@@ -653,7 +653,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                       <p className="font-mono text-xs font-medium text-[#1f1b16]">
                         {ord.order_number}
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-[#7b7266]">
+                      <p className="mt-0.5 font-mono text-xs text-[#7b7266]">
                         {formatShortDate(ord.created_at)}
                       </p>
                     </td>
