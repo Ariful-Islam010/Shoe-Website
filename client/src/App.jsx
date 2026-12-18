@@ -1,11 +1,11 @@
 import { ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
 import { BagDrawer } from './components/BagDrawer';
+import { Hero3DViewer } from './components/Hero3DViewer';
 import { EASE_OUT, FadeRise } from './components/MotionPrimitives';
 import { ShoeCard } from './components/ShoeCard';
-import { ShoeCraftSection } from './components/ShoeCraftSection';
 import { ShoeDetailModal } from './components/ShoeDetailModal';
 
 const CATEGORIES = ['All', 'Runner', 'Court', 'Trail', 'Loafer', 'Boot', 'Slip-On'];
@@ -27,6 +27,7 @@ export default function App() {
     window.location.pathname.startsWith('/admin') ? 'admin' : 'store'
   );
 
+  const heroRef = useRef(null);
   const [shoes, setShoes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -207,9 +208,6 @@ export default function App() {
               <a href="#collection" className="transition-colors duration-150 hover:text-[#1f1b16]">
                 Collection
               </a>
-              <a href="#materials" className="transition-colors duration-150 hover:text-[#1f1b16]">
-                3D Craft
-              </a>
             </nav>
 
             <div className="flex items-center gap-2.5">
@@ -254,13 +252,6 @@ export default function App() {
                   >
                     Collection
                   </a>
-                  <a
-                    href="#materials"
-                    onClick={() => setMobileNavOpen(false)}
-                    className="rounded-lg px-2 py-2 hover:bg-[#efe9df]"
-                  >
-                    3D Craft
-                  </a>
                 </div>
               </motion.div>
             ) : null}
@@ -268,10 +259,13 @@ export default function App() {
         </header>
 
         <main id="top">
-          {/* Hero Split */}
-          <section className="mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6 md:pt-16 md:pb-20 lg:px-8">
+          {/* 3D Hero Split (on mobile, 3D shoe sits cleanly above text) */}
+          <section
+            ref={heroRef}
+            className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8"
+          >
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-              <div className="lg:col-span-6">
+              <div className="order-last lg:order-first lg:col-span-6">
                 <FadeRise>
                   <h1
                     style={{ fontFamily: 'var(--font-serif)' }}
@@ -294,30 +288,13 @@ export default function App() {
                       <span>Explore collection</span>
                       <ArrowRight size={16} strokeWidth={1.5} />
                     </motion.a>
-
-                    <a
-                      href="#materials"
-                      className="inline-flex h-12 items-center gap-2 rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-5 text-sm font-medium text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
-                    >
-                      <span>3D construction</span>
-                    </a>
                   </div>
                 </FadeRise>
               </div>
 
-              <div className="lg:col-span-6">
-                <FadeRise delay={0.08}>
-                  <div className="relative overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#efe9df]/40">
-                    <img
-                      src="/images/hero-shoe.jpg"
-                      alt="Alder & Sole oatmeal suede and natural crepe sneaker on warm limestone"
-                      className="aspect-[4/3] w-full object-cover"
-                    />
-                    <div className="flex items-center justify-between border-t border-[#1f1b16]/10 bg-[#fdfbf7]/92 px-5 py-3.5 font-mono text-xs text-[#5e554a]">
-                      <span>Oatmeal Suede / Crepe</span>
-                      <span className="tabular-nums text-[#1f1b16]">$185.00</span>
-                    </div>
-                  </div>
+              <div className="order-first lg:order-last lg:col-span-6">
+                <FadeRise delay={0.06}>
+                  <Hero3DViewer heroRef={heroRef} />
                 </FadeRise>
               </div>
             </div>
@@ -448,9 +425,6 @@ export default function App() {
               )}
             </div>
           </section>
-
-          {/* Interactive 3D Construction & Material Layers */}
-          <ShoeCraftSection />
         </main>
 
         {/* Footer */}
@@ -465,9 +439,6 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-6 text-xs text-[#7b7266]">
               <a href="#collection" className="hover:text-[#1f1b16]">
                 Collection
-              </a>
-              <a href="#materials" className="hover:text-[#1f1b16]">
-                3D Craft
               </a>
               <button
                 type="button"
