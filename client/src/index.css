@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-bg: #f7f4ee;
+  --color-surface: #fdfbf7;
+  --color-raised: #efe9df;
+  --color-ink: #1f1b16;
+  --color-secondary: #5e554a;
+  --color-muted: #7b7266;
+  --color-accent: #b84a27;
+  --color-accent-hover: #9e3d1e;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #f7f4ee;
+    color: #1f1b16;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Signature stitched hairline divider */
+.stitch-divider {
+  border-top: 1px dashed rgba(31, 27, 22, 0.16);
+}
+
+/* Subtle edge vignette so studio photography sits inside the warm stone canvas */
+.studio-image-mask {
+  -webkit-mask-image: radial-gradient(closest-side, #000 84%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 84%, transparent 100%);
+}
