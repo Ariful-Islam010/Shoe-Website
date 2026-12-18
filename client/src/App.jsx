@@ -52,7 +52,7 @@ export default function App() {
       setWalletData(walletRes);
       setOrders(ordersRes.orders || []);
     } catch (err) {
-      setLoadError(err.message || 'Unable to connect to store database');
+      setLoadError(err.message || 'Unable to load store catalog');
     } finally {
       setLoading(false);
     }
@@ -316,8 +316,7 @@ export default function App() {
                   </h1>
                   <p className="mt-5 max-w-lg text-lg leading-relaxed text-[#5e554a]">
                     Full-grain calfskin uppers stitched to replaceable natural crepe and Vibram
-                    outsoles. Includes an instant dummy member wallet for peer transfers and store
-                    checkout.
+                    outsoles. Delivered nationwide with bKash, Nagad, card, or Cash on Delivery.
                   </p>
 
                   <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -335,7 +334,7 @@ export default function App() {
                       href="#wallet"
                       className="inline-flex h-12 items-center gap-2 rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-5 text-sm font-medium text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
                     >
-                      <span>Open dummy wallet</span>
+                      <span>Member wallet</span>
                     </a>
                   </div>
                 </FadeRise>
@@ -373,15 +372,15 @@ export default function App() {
                 </p>
               </div>
               <div>
-                <p className="font-mono text-xs text-[#7b7266]">Persistence</p>
+                <p className="font-mono text-xs text-[#7b7266]">Payment</p>
                 <p className="mt-1 text-sm font-medium text-[#1f1b16]">
-                  SQLite inventory &amp; ledger
+                  bKash, Nagad, Card &amp; COD
                 </p>
               </div>
               <div>
-                <p className="font-mono text-xs text-[#7b7266]">Checkout</p>
+                <p className="font-mono text-xs text-[#7b7266]">Dispatch</p>
                 <p className="mt-1 text-sm font-medium text-[#1f1b16]">
-                  Dummy wallet &amp; test card
+                  24h Dhaka &amp; nationwide courier
                 </p>
               </div>
             </div>
@@ -590,7 +589,7 @@ export default function App() {
             <div>
               <p className="text-sm font-medium text-[#1f1b16]">Alder &amp; Sole</p>
               <p className="mt-1 text-xs text-[#7b7266]">
-                Architectural footwear catalog with SQLite persistence and dummy wallet transfers.
+                Resoleable leather and crepe footwear · Dhaka &amp; worldwide dispatch.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-6 text-xs text-[#7b7266]">
@@ -598,7 +597,7 @@ export default function App() {
                 Collection
               </a>
               <a href="#wallet" className="hover:text-[#1f1b16]">
-                Dummy wallet
+                Member wallet
               </a>
               <a href="#orders" className="hover:text-[#1f1b16]">
                 Orders

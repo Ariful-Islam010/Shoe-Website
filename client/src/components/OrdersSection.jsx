@@ -2,6 +2,24 @@ import { Package, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { formatCurrency, formatShortDate } from '../lib/format';
 
+function formatPaymentBadge(method, reference) {
+  const labels = {
+    bkash: 'bKash',
+    nagad: 'Nagad',
+    cod: 'Cash on Delivery',
+    card: 'Card',
+    wallet: 'Member Wallet',
+  };
+  const base = labels[method] || method;
+  return reference && method !== 'cod' ? `${base} · ${reference}` : base;
+}
+
+function formatStatusLabel(status) {
+  if (status === 'pending_cod') return 'Cash on Delivery';
+  if (status === 'cancelled') return 'Cancelled';
+  return 'Confirmed';
+}
+
 export function OrdersSection({ orders, onCancelOrder }) {
   const [cancelling, setCancelling] = useState('');
   const [message, setMessage] = useState('');
@@ -11,7 +29,7 @@ export function OrdersSection({ orders, onCancelOrder }) {
     setMessage('');
     try {
       await onCancelOrder(orderNumber);
-      setMessage(`Order ${orderNumber} cancelled, stock restored, and wallet refunded where applicable`);
+      setMessage(`Order ${orderNumber} has been cancelled`);
     } catch (err) {
       setMessage(err.message);
     } finally {
@@ -24,9 +42,9 @@ export function OrdersSection({ orders, onCancelOrder }) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="font-mono text-xs text-[#7b7266]">Database records</p>
+            <p className="font-mono text-xs text-[#7b7266]">Order tracking</p>
             <h2 className="mt-2 text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
-              Persisted order history
+              Recent orders
             </h2>
           </div>
           {message ? <p className="text-xs text-[#5e554a]">{message}</p> : null}
@@ -57,14 +75,16 @@ export function OrdersSection({ orders, onCancelOrder }) {
                               : 'bg-[#16a34a]/10 text-[#16a34a]'
                           }`}
                         >
-                          {order.status}
+                          {formatStatusLabel(order.status)}
                         </span>
                         <span className="font-mono text-xs text-[#7b7266]">
-                          {order.payment_method === 'wallet' ? 'Alder Wallet' : 'Dummy Card'}
+                          {formatPaymentBadge(order.payment_method, order.payment_reference)}
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-[#5e554a]">
-                        {order.customer_name} · {order.shipping_address}
+                        {order.customer_name}
+                        {order.customer_phone ? ` · ${order.customer_phone}` : ''} ·{' '}
+                        {order.shipping_address}
                       </p>
                       <p className="mt-0.5 font-mono text-xs text-[#7b7266]">
                         {formatShortDate(order.created_at)}
@@ -85,7 +105,7 @@ export function OrdersSection({ orders, onCancelOrder }) {
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-xs font-medium text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df] disabled:opacity-50"
                       >
                         <RotateCcw size={14} strokeWidth={1.5} />
-                        <span>{cancelling === order.order_number ? 'Refunding' : 'Cancel & refund'}</span>
+                        <span>{cancelling === order.order_number ? 'Cancelling' : 'Cancel order'}</span>
                       </button>
                     ) : null}
                   </div>

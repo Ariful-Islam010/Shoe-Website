@@ -8,7 +8,8 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
   const [recipientHandle, setRecipientHandle] = useState('@nadia');
   const [customName, setCustomName] = useState('');
   const [amount, setAmount] = useState('45.00');
-  const [note, setNote] = useState('Split for Trail 04 laces');
+  const [note, setNote] = useState('Gift credit for footwear order');
+  const [topUpMethod, setTopUpMethod] = useState('bKash');
   const [busySend, setBusySend] = useState(false);
   const [busyTopUp, setBusyTopUp] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -50,11 +51,11 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
     try {
       const result = await onTopUp({
         amountDollars: dollars,
-        note: `Dummy wallet deposit (+$${dollars})`,
+        source: `${topUpMethod} balance top-up`,
       });
       setFeedback({
         type: 'success',
-        text: `Added ${formatCurrency(result.transaction.amount_cents)} dummy balance (${result.transaction.reference_code})`,
+        text: `Added ${formatCurrency(result.transaction.amount_cents)} via ${topUpMethod} (${result.transaction.reference_code})`,
       });
     } catch (err) {
       setFeedback({ type: 'error', text: err.message });
@@ -67,13 +68,13 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
     <section id="wallet" className="py-16 md:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs text-[#7b7266]">Member wallet · Dummy funds</p>
+          <p className="font-mono text-xs text-[#7b7266]">Member account · Store credit</p>
           <h2 className="mt-2 text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
-            Send dummy money or pay at checkout
+            Member wallet &amp; gift transfers
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#5e554a]">
-            Every transfer, deposit, and pair purchased updates the SQLite ledger in real time. No
-            real currency or external card processing is involved.
+            Top up your Alder &amp; Sole balance using bKash, Nagad, or card, use it for one-tap
+            checkout, or send instant gift credit to another member.
           </p>
         </div>
 
@@ -84,10 +85,10 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5 text-sm text-[#a1a1a6]">
                   <Wallet size={16} strokeWidth={1.5} />
-                  <span>Alder Member Wallet</span>
+                  <span>Alder Member Card</span>
                 </div>
                 <span className="rounded-md border border-[#fdfbf7]/15 px-2 py-0.5 font-mono text-xs text-[#fdfbf7]/80">
-                  Demo funds
+                  Active
                 </span>
               </div>
 
@@ -99,14 +100,32 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
               </div>
 
               <div className="mt-8 flex items-center justify-between border-t border-dashed border-[#fdfbf7]/18 pt-4 font-mono text-xs text-[#a1a1a6]">
-                <span>{primary?.handle || '@you'}</span>
+                <span>{primary?.owner_name || 'Ariful Islam'}</span>
                 <span>{primary?.account_number || 'AS-4092-881'}</span>
               </div>
             </div>
 
             <div className="mt-6">
-              <p className="text-xs text-[#a1a1a6]">Add dummy funds</p>
-              <div className="mt-2 grid grid-cols-3 gap-2">
+              <div className="flex items-center justify-between text-xs text-[#a1a1a6]">
+                <span>Add balance via</span>
+                <div className="flex gap-1.5">
+                  {['bKash', 'Nagad', 'Card'].map((src) => (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => setTopUpMethod(src)}
+                      className={`rounded px-2 py-0.5 font-mono text-[11px] transition-colors duration-150 ${
+                        topUpMethod === src
+                          ? 'bg-[#fdfbf7] text-[#1f1b16]'
+                          : 'bg-[#2c2721] text-[#a1a1a6] hover:text-[#fdfbf7]'
+                      }`}
+                    >
+                      {src}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mt-2.5 grid grid-cols-3 gap-2">
                 {[100, 250, 500].map((amt) => (
                   <motion.button
                     key={amt}
@@ -124,20 +143,19 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
             </div>
           </div>
 
-          {/* Send Dummy Money Form (7 cols) */}
+          {/* Send Balance Form (7 cols) */}
           <form
             onSubmit={handleSendSubmit}
             className="flex flex-col justify-between rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6 lg:col-span-7"
           >
             <div>
               <div className="flex items-center justify-between gap-4">
-                <h3 className="text-lg font-medium text-[#1f1b16]">Send dummy money</h3>
-                <span className="font-mono text-xs text-[#7b7266]">Instant SQLite transfer</span>
+                <h3 className="text-lg font-medium text-[#1f1b16]">Send store credit</h3>
+                <span className="font-mono text-xs text-[#7b7266]">Instant member transfer</span>
               </div>
 
-              {/* Quick recipient chips */}
               <div className="mt-4">
-                <label className="block text-xs text-[#5e554a]">Quick recipients</label>
+                <label className="block text-xs text-[#5e554a]">Saved contacts</label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {contacts.map((contact) => {
                     const active = recipientHandle.toLowerCase() === contact.handle.toLowerCase();
@@ -176,7 +194,7 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
                     required
                     value={recipientHandle}
                     onChange={(e) => setRecipientHandle(e.target.value)}
-                    placeholder="@friend"
+                    placeholder="@member"
                     className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
                   />
                 </div>
@@ -202,7 +220,7 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
               {!isExistingContact && recipientHandle.trim() ? (
                 <div className="mt-4">
                   <label htmlFor="custom-name" className="block text-xs text-[#5e554a]">
-                    New recipient name (optional)
+                    Recipient name (optional)
                   </label>
                   <input
                     id="custom-name"
@@ -217,7 +235,7 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
 
               <div className="mt-4">
                 <label htmlFor="transfer-note" className="block text-xs text-[#5e554a]">
-                  Reference note
+                  Gift note
                 </label>
                 <input
                   id="transfer-note"
@@ -225,7 +243,7 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
                   maxLength={120}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Shoe split or cobbler repair"
+                  placeholder="For your next pair"
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
                 />
               </div>
@@ -239,7 +257,7 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
                   </span>
                 ) : (
                   <span className="text-[#7b7266]">
-                    Recipient balances persist across reloads
+                    Credits arrive immediately and never expire
                   </span>
                 )}
               </div>
@@ -252,18 +270,18 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
                 className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#b84a27] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:opacity-50"
               >
                 <Send size={16} strokeWidth={1.5} />
-                <span>{busySend ? 'Sending' : 'Send dummy money'}</span>
+                <span>{busySend ? 'Sending' : 'Send balance'}</span>
               </motion.button>
             </div>
           </form>
         </div>
 
-        {/* Peer Directory & Live Ledger */}
+        {/* Peer Balances & Account Activity */}
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           <div className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6 lg:col-span-4">
-            <h3 className="text-sm font-medium text-[#1f1b16]">Peer wallet balances</h3>
+            <h3 className="text-sm font-medium text-[#1f1b16]">Connected members</h3>
             <p className="mt-1 text-xs text-[#7b7266]">
-              Balances update immediately when you send dummy funds
+              Friends and family linked to your store circle
             </p>
             <ul className="mt-4 divide-y divide-[#1f1b16]/8">
               {contacts.map((c) => (
@@ -282,7 +300,7 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
 
           <div className="overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6 lg:col-span-8">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-[#1f1b16]">Transaction ledger</h3>
+              <h3 className="text-sm font-medium text-[#1f1b16]">Account activity</h3>
               <span className="font-mono text-xs tabular-nums text-[#7b7266]">
                 {transactions.length} entries
               </span>
@@ -293,7 +311,7 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
                 <thead>
                   <tr className="border-b border-[#1f1b16]/10 text-xs font-normal text-[#7b7266]">
                     <th className="pb-2.5 font-normal">Reference</th>
-                    <th className="pb-2.5 font-normal">Counterparty</th>
+                    <th className="pb-2.5 font-normal">Description</th>
                     <th className="pb-2.5 font-normal">Note</th>
                     <th className="pb-2.5 font-normal">Date</th>
                     <th className="pb-2.5 text-right font-normal">Amount</th>
@@ -308,9 +326,9 @@ export function WalletSection({ walletData, onSendMoney, onTopUp }) {
 
                     const counterparty =
                       tx.tx_type === 'topup'
-                        ? 'Dummy deposit'
+                        ? 'Balance deposit'
                         : tx.tx_type === 'purchase'
-                          ? 'Alder & Sole store'
+                          ? 'Alder & Sole order'
                           : tx.tx_type === 'refund'
                             ? 'Order refund'
                             : isIncoming

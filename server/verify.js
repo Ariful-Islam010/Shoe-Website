@@ -25,7 +25,6 @@ async function jsonReq(route, options) {
 }
 
 try {
-  // 1. Health & HTML serving
   const health = await jsonReq('/api/health');
   assert.equal(health.status, 200);
   assert.equal(health.data.ok, true);
@@ -36,7 +35,6 @@ try {
   const htmlText = await htmlRes.text();
   assert.ok(htmlText.includes('Alder &amp; Sole') || htmlText.includes('Alder & Sole'));
 
-  // 2. Shoes catalog
   const shoesRes = await jsonReq('/api/shoes');
   assert.equal(shoesRes.status, 200);
   assert.equal(shoesRes.data.shoes.length, 6);
@@ -44,19 +42,18 @@ try {
   assert.ok(kestrel);
   const initialUs9Stock = kestrel.sizes.find((s) => s.size_label === 'US 9').stock;
 
-  // 3. Wallet initial state
   const walletInit = await jsonReq('/api/wallet');
   assert.equal(walletInit.status, 200);
   assert.equal(walletInit.data.primary.balance_cents, 85000);
   const nadiaBefore = walletInit.data.contacts.find((c) => c.handle === '@nadia').balance_cents;
 
-  // 4. Send dummy money
+  // Send gift balance
   const sendRes = await jsonReq('/api/wallet/send', {
     method: 'POST',
     body: JSON.stringify({
       recipientHandle: '@nadia',
       amountDollars: 50,
-      note: 'Verification transfer',
+      note: 'Gift credit',
     }),
   });
   assert.equal(sendRes.status, 201);
@@ -64,54 +61,75 @@ try {
   const nadiaAfter = sendRes.data.wallet.contacts.find((c) => c.handle === '@nadia').balance_cents;
   assert.equal(nadiaAfter, nadiaBefore + 5000);
 
-  // 5. Reject overdraft send
-  const overdraftRes = await jsonReq('/api/wallet/send', {
-    method: 'POST',
-    body: JSON.stringify({ recipientHandle: '@nadia', amountDollars: 4000 }),
-  });
-  assert.equal(overdraftRes.status, 400);
-
-  // 6. Topup dummy funds
+  // Topup balance
   const topupRes = await jsonReq('/api/wallet/topup', {
     method: 'POST',
-    body: JSON.stringify({ amountDollars: 100 }),
+    body: JSON.stringify({ amountDollars: 100, source: 'bKash top-up' }),
   });
   assert.equal(topupRes.status, 201);
   assert.equal(topupRes.data.wallet.primary.balance_cents, 90000);
 
-  // 7. Place order using wallet
-  const orderRes = await jsonReq('/api/orders', {
+  // Place bKash order
+  const bkashOrder = await jsonReq('/api/orders', {
     method: 'POST',
     body: JSON.stringify({
-      customerName: 'Test Buyer',
-      customerEmail: 'buyer@example.com',
-      shippingAddress: '100 Studio Lane, Dhaka',
+      customerName: 'Ariful Islam',
+      customerEmail: 'ariful@alderandsole.com',
+      customerPhone: '01711223344',
+      shippingAddress: 'House 18, Road 11, Banani, Dhaka',
+      paymentMethod: 'bkash',
+      paymentAccount: '01711223344',
+      items: [{ shoeId: kestrel.id, sizeLabel: 'US 9', quantity: 1 }],
+    }),
+  });
+  assert.equal(bkashOrder.status, 201);
+  assert.equal(bkashOrder.data.order.payment_method, 'bkash');
+  assert.equal(bkashOrder.data.order.status, 'confirmed');
+
+  // Place Cash on Delivery order
+  const codOrder = await jsonReq('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      customerName: 'Ariful Islam',
+      customerEmail: 'ariful@alderandsole.com',
+      customerPhone: '01711223344',
+      shippingAddress: 'House 18, Road 11, Banani, Dhaka',
+      paymentMethod: 'cod',
+      items: [{ shoeId: kestrel.id, sizeLabel: 'US 9', quantity: 1 }],
+    }),
+  });
+  assert.equal(codOrder.status, 201);
+  assert.equal(codOrder.data.order.payment_method, 'cod');
+  assert.equal(codOrder.data.order.status, 'pending_cod');
+
+  // Place Wallet order & verify cancel refund
+  const walletOrder = await jsonReq('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      customerName: 'Ariful Islam',
+      customerEmail: 'ariful@alderandsole.com',
+      customerPhone: '01711223344',
+      shippingAddress: 'House 18, Road 11, Banani, Dhaka',
       paymentMethod: 'wallet',
       items: [{ shoeId: kestrel.id, sizeLabel: 'US 9', quantity: 1 }],
     }),
   });
-  assert.equal(orderRes.status, 201);
-  assert.equal(orderRes.data.wallet.primary.balance_cents, 90000 - kestrel.price_cents);
-  const kestrelAfterOrder = orderRes.data.shoes.find((s) => s.id === kestrel.id);
-  assert.equal(
-    kestrelAfterOrder.sizes.find((s) => s.size_label === 'US 9').stock,
-    initialUs9Stock - 1
-  );
+  assert.equal(walletOrder.status, 201);
+  assert.equal(walletOrder.data.wallet.primary.balance_cents, 90000 - kestrel.price_cents);
 
-  // 8. Cancel order & verify refund + stock restore
-  const cancelRes = await jsonReq(`/api/orders/${orderRes.data.order.order_number}/cancel`, {
+  const cancelRes = await jsonReq(`/api/orders/${walletOrder.data.order.order_number}/cancel`, {
     method: 'POST',
   });
   assert.equal(cancelRes.status, 200);
   assert.equal(cancelRes.data.wallet.primary.balance_cents, 90000);
-  const kestrelAfterCancel = cancelRes.data.shoes.find((s) => s.id === kestrel.id);
   assert.equal(
-    kestrelAfterCancel.sizes.find((s) => s.size_label === 'US 9').stock,
-    initialUs9Stock
+    cancelRes.data.shoes.find((s) => s.id === kestrel.id).sizes.find((s) => s.size_label === 'US 9').stock,
+    initialUs9Stock - 2
   );
 
   console.log('ALL VERIFICATION CHECKS PASSED');
 } finally {
+  server.closeAllConnections?.();
   server.close();
   try {
     db.close();

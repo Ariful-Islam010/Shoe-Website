@@ -12,7 +12,7 @@ fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 export const db = new DatabaseSync(DB_PATH);
 
-// DELETE journal mode is safe on Azure Files CIFS/SMB mounts (/home/data)
+// DELETE journal mode is reliable on Azure App Service persistent volumes
 db.exec(`
   PRAGMA journal_mode = DELETE;
   PRAGMA synchronous = NORMAL;
@@ -94,8 +94,10 @@ export function initDatabase() {
       order_number TEXT NOT NULL UNIQUE,
       customer_name TEXT NOT NULL,
       customer_email TEXT NOT NULL,
+      customer_phone TEXT NOT NULL DEFAULT '',
       shipping_address TEXT NOT NULL,
-      payment_method TEXT NOT NULL CHECK (payment_method IN ('wallet', 'dummy_card')),
+      payment_method TEXT NOT NULL CHECK (payment_method IN ('bkash', 'nagad', 'cod', 'card', 'wallet')),
+      payment_reference TEXT NOT NULL DEFAULT '',
       wallet_id INTEGER REFERENCES wallets(id),
       subtotal_cents INTEGER NOT NULL,
       shipping_cents INTEGER NOT NULL,
@@ -115,10 +117,103 @@ export function initDatabase() {
     );
   `);
 
+  migrateExistingOrdersIfNeeded();
+
   const existingShoes = db.prepare('SELECT COUNT(*) AS count FROM shoes').get();
   if (existingShoes.count === 0) {
     seedInitialData();
   }
+}
+
+function migrateExistingOrdersIfNeeded() {
+  const tableRow = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'")
+    .get();
+
+  if (!tableRow || !tableRow.sql) return;
+
+  const needsMigration =
+    !tableRow.sql.includes("'bkash'") || !tableRow.sql.includes('customer_phone');
+
+  if (needsMigration) {
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      runInTransaction(() => {
+        db.exec(`
+          CREATE TABLE orders_v2 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_number TEXT NOT NULL UNIQUE,
+            customer_name TEXT NOT NULL,
+            customer_email TEXT NOT NULL,
+            customer_phone TEXT NOT NULL DEFAULT '',
+            shipping_address TEXT NOT NULL,
+            payment_method TEXT NOT NULL CHECK (payment_method IN ('bkash', 'nagad', 'cod', 'card', 'wallet')),
+            payment_reference TEXT NOT NULL DEFAULT '',
+            wallet_id INTEGER REFERENCES wallets(id),
+            subtotal_cents INTEGER NOT NULL,
+            shipping_cents INTEGER NOT NULL,
+            total_cents INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'confirmed',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+          );
+
+          INSERT INTO orders_v2 (
+            id, order_number, customer_name, customer_email, customer_phone,
+            shipping_address, payment_method, payment_reference, wallet_id,
+            subtotal_cents, shipping_cents, total_cents, status, created_at
+          )
+          SELECT
+            id,
+            order_number,
+            CASE WHEN customer_name = 'Demo Member' THEN 'Ariful Islam' ELSE customer_name END,
+            CASE WHEN customer_email = 'member@alderandsole.example' THEN 'ariful@alderandsole.com' ELSE customer_email END,
+            '+880 1711-000412',
+            shipping_address,
+            CASE WHEN payment_method = 'dummy_card' THEN 'card' ELSE payment_method END,
+            CASE WHEN payment_method = 'wallet' THEN '@you' ELSE 'Card · 4242' END,
+            wallet_id,
+            subtotal_cents,
+            shipping_cents,
+            total_cents,
+            status,
+            created_at
+          FROM orders;
+
+          CREATE TABLE order_items_v2 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL REFERENCES orders_v2(id) ON DELETE CASCADE,
+            shoe_id INTEGER NOT NULL REFERENCES shoes(id),
+            shoe_name TEXT NOT NULL,
+            size_label TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK (quantity > 0),
+            unit_price_cents INTEGER NOT NULL
+          );
+
+          INSERT INTO order_items_v2 (id, order_id, shoe_id, shoe_name, size_label, quantity, unit_price_cents)
+          SELECT id, order_id, shoe_id, shoe_name, size_label, quantity, unit_price_cents FROM order_items;
+
+          DROP TABLE order_items;
+          DROP TABLE orders;
+
+          ALTER TABLE orders_v2 RENAME TO orders;
+          ALTER TABLE order_items_v2 RENAME TO order_items;
+        `);
+      });
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+  }
+
+  // Normalize any legacy seed labels in existing DBs
+  db.prepare(
+    "UPDATE wallets SET owner_name = 'Ariful Islam' WHERE handle = '@you' AND owner_name = 'Demo Member'"
+  ).run();
+  db.prepare(
+    "UPDATE wallet_transactions SET note = 'Member account opening balance' WHERE note = 'Initial demo member credit'"
+  ).run();
+  db.prepare(
+    "UPDATE wallet_transactions SET note = REPLACE(note, 'Dummy wallet deposit', 'Member balance top-up') WHERE note LIKE 'Dummy wallet deposit%'"
+  ).run();
 }
 
 function seedInitialData() {
@@ -260,7 +355,7 @@ function seedInitialData() {
     `);
 
     const primaryId = Number(
-      insertWallet.run('@you', 'Demo Member', 'AS-4092-881', 85000, 1).lastInsertRowid
+      insertWallet.run('@you', 'Ariful Islam', 'AS-4092-881', 85000, 1).lastInsertRowid
     );
     const nadiaId = Number(
       insertWallet.run('@nadia', 'Nadia Rahman', 'AS-4108-214', 32000, 0).lastInsertRowid
@@ -286,8 +381,8 @@ function seedInitialData() {
       'topup',
       null,
       primaryId,
-      100000,
-      'Initial demo member credit',
+      85000,
+      'Member account opening balance',
       '2026-12-16 09:15:00'
     );
     insertTx.run(
@@ -305,7 +400,7 @@ function seedInitialData() {
       primaryId,
       rafiId,
       6500,
-      'Courier fee reimbursement',
+      'Courier delivery share',
       '2026-12-18 06:10:00'
     );
     insertTx.run(
@@ -313,27 +408,25 @@ function seedInitialData() {
       'send',
       saraId,
       primaryId,
-      0 + 15000 > 0 ? 15000 : 15000,
-      'Resole deposit share',
+      15000,
+      'Resole workshop gift credit',
       '2026-12-18 07:05:00'
     );
-    // Keep primary wallet exact at $850.00 (1000 - 85 - 65 = 850, let's adjust initial topup to 85000 if Sara sent 150)
-    db.prepare('UPDATE wallets SET balance_cents = 85000 WHERE id = ?').run(primaryId);
-    db.prepare('UPDATE wallet_transactions SET amount_cents = 85000 WHERE reference_code = ?').run('TXN-2026-0914');
 
-    // Seed one sample completed order so Order History immediately demonstrates real persisted records
     const orderInfo = db.prepare(`
       INSERT INTO orders (
-        order_number, customer_name, customer_email, shipping_address,
-        payment_method, wallet_id, subtotal_cents, shipping_cents, total_cents, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?)
+        order_number, customer_name, customer_email, customer_phone, shipping_address,
+        payment_method, payment_reference, wallet_id, subtotal_cents, shipping_cents, total_cents, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?)
     `).run(
       'ORD-2612-1041',
-      'Demo Member',
-      'member@alderandsole.example',
+      'Ariful Islam',
+      'ariful@alderandsole.com',
+      '+880 1711-000412',
       '42 Dhanmondi Road 7, Dhaka 1205',
-      'wallet',
-      primaryId,
+      'bkash',
+      '01711-000412',
+      null,
       16500,
       0,
       16500,
@@ -346,7 +439,6 @@ function seedInitialData() {
       VALUES (?, 2, 'Solis Court', 'US 9', 1, 16500)
     `).run(sampleOrderId);
 
-    // Ensure vaultId is referenced cleanly
     void vaultId;
   });
 }

@@ -11,6 +11,8 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIST = path.join(ROOT_DIR, 'dist', 'public');
 
+const ALLOWED_PAYMENT_METHODS = new Set(['bkash', 'nagad', 'cod', 'card', 'wallet']);
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -110,8 +112,8 @@ function getShoesWithSizes({ category, q } = {}) {
 function getOrdersWithItems() {
   const orders = db
     .prepare(
-      `SELECT id, order_number, customer_name, customer_email, shipping_address,
-              payment_method, subtotal_cents, shipping_cents, total_cents, status, created_at
+      `SELECT id, order_number, customer_name, customer_email, customer_phone, shipping_address,
+              payment_method, payment_reference, subtotal_cents, shipping_cents, total_cents, status, created_at
        FROM orders
        ORDER BY id DESC
        LIMIT 30`
@@ -146,7 +148,6 @@ export function createApp() {
   app.use(compression());
   app.use(express.json({ limit: '1mb' }));
 
-  // Basic security headers without breaking assets
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -159,8 +160,6 @@ export function createApp() {
     res.json({
       ok: true,
       service: 'alder-and-sole',
-      database: 'sqlite',
-      dbPath: process.env.NODE_ENV === 'production' ? 'persistent-volume' : getDbPath(),
       shoeCount: check.shoeCount,
       walletBalanceCents: wallet?.balance_cents ?? 0,
       timestamp: new Date().toISOString(),
@@ -184,17 +183,18 @@ export function createApp() {
     try {
       const amount = Number(req.body?.amountDollars);
       if (!Number.isFinite(amount) || amount < 5 || amount > 2000) {
-        throw new HttpError(400, 'Top-up amount must be between $5 and $2,000');
+        throw new HttpError(400, 'Deposit amount must be between $5 and $2,000');
       }
       const amountCents = Math.round(amount * 100);
+      const source = typeof req.body?.source === 'string' ? req.body.source.trim() : 'Member balance top-up';
       const note =
         typeof req.body?.note === 'string' && req.body.note.trim()
           ? req.body.note.trim().slice(0, 120)
-          : 'Dummy funds deposit';
+          : source.slice(0, 120);
 
       const createdTx = runInTransaction(() => {
         const primary = db.prepare('SELECT id FROM wallets WHERE is_primary = 1').get();
-        if (!primary) throw new HttpError(500, 'Primary wallet unavailable');
+        if (!primary) throw new HttpError(500, 'Member wallet unavailable');
 
         db.prepare('UPDATE wallets SET balance_cents = balance_cents + ? WHERE id = ?').run(
           amountCents,
@@ -230,10 +230,10 @@ export function createApp() {
         typeof req.body?.recipientName === 'string' ? req.body.recipientName.trim().slice(0, 60) : '';
 
       if (!handle || handle.length < 3 || handle.length > 25) {
-        throw new HttpError(400, 'Enter a valid recipient handle like @nadia');
+        throw new HttpError(400, 'Enter a valid member handle like @nadia');
       }
       if (handle === '@you' || handle === '@alder-vault') {
-        throw new HttpError(400, 'Choose another member handle for peer transfer');
+        throw new HttpError(400, 'Choose another member handle to send gift credit');
       }
       if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) {
         throw new HttpError(400, 'Transfer amount must be between $0.01 and $5,000');
@@ -248,9 +248,9 @@ export function createApp() {
         const sender = db
           .prepare('SELECT id, balance_cents FROM wallets WHERE is_primary = 1')
           .get();
-        if (!sender) throw new HttpError(500, 'Primary wallet not found');
+        if (!sender) throw new HttpError(500, 'Member wallet not found');
         if (sender.balance_cents < amountCents) {
-          throw new HttpError(400, 'Insufficient wallet balance for this transfer');
+          throw new HttpError(400, 'Insufficient member balance for this transfer');
         }
 
         let recipient = db.prepare('SELECT id, handle, owner_name FROM wallets WHERE handle = ?').get(handle);
@@ -281,7 +281,7 @@ export function createApp() {
           `INSERT INTO wallet_transactions
             (reference_code, tx_type, from_wallet_id, to_wallet_id, amount_cents, note, status)
            VALUES (?, 'send', ?, ?, ?, ?, 'completed')`
-        ).run(ref, sender.id, recipient.id, amountCents, note || `Peer transfer to ${recipient.handle}`);
+        ).run(ref, sender.id, recipient.id, amountCents, note || `Gift balance to ${recipient.handle}`);
 
         return db.prepare('SELECT * FROM wallet_transactions WHERE reference_code = ?').get(ref);
       });
@@ -303,8 +303,10 @@ export function createApp() {
     try {
       const customerName = String(req.body?.customerName || '').trim().slice(0, 80);
       const customerEmail = String(req.body?.customerEmail || '').trim().slice(0, 120);
+      const customerPhone = String(req.body?.customerPhone || '').trim().slice(0, 30);
       const shippingAddress = String(req.body?.shippingAddress || '').trim().slice(0, 200);
-      const paymentMethod = req.body?.paymentMethod === 'dummy_card' ? 'dummy_card' : 'wallet';
+      const rawMethod = String(req.body?.paymentMethod || 'bkash').trim().toLowerCase();
+      const paymentAccount = String(req.body?.paymentAccount || '').trim().slice(0, 60);
       const items = Array.isArray(req.body?.items) ? req.body.items : [];
 
       if (customerName.length < 2) {
@@ -313,11 +315,37 @@ export function createApp() {
       if (!customerEmail.includes('@') || customerEmail.length < 5) {
         throw new HttpError(400, 'Please enter a valid email address');
       }
+      if (customerPhone.replace(/\D/g, '').length < 8) {
+        throw new HttpError(400, 'Please enter a valid mobile number for delivery updates');
+      }
       if (shippingAddress.length < 6) {
         throw new HttpError(400, 'Please enter a complete delivery address');
       }
+      if (!ALLOWED_PAYMENT_METHODS.has(rawMethod)) {
+        throw new HttpError(400, 'Select a valid payment method');
+      }
       if (items.length === 0) {
         throw new HttpError(400, 'Your bag is empty');
+      }
+
+      let paymentReference = '';
+      if (rawMethod === 'bkash' || rawMethod === 'nagad') {
+        const digits = paymentAccount.replace(/\D/g, '');
+        if (digits.length < 10) {
+          throw new HttpError(
+            400,
+            `Enter a valid ${rawMethod === 'bkash' ? 'bKash' : 'Nagad'} mobile number`
+          );
+        }
+        paymentReference = paymentAccount;
+      } else if (rawMethod === 'cod') {
+        paymentReference = 'Pay upon delivery';
+      } else if (rawMethod === 'card') {
+        const digits = paymentAccount.replace(/\D/g, '');
+        const last4 = digits.length >= 4 ? digits.slice(-4) : '4242';
+        paymentReference = `Card · ${last4}`;
+      } else if (rawMethod === 'wallet') {
+        paymentReference = '@you';
       }
 
       const createdOrder = runInTransaction(() => {
@@ -342,7 +370,7 @@ export function createApp() {
           }
 
           const shoe = selectShoe.get(shoeId);
-          if (!shoe) throw new HttpError(404, 'One of the selected shoes no longer exists');
+          if (!shoe) throw new HttpError(404, 'One of the selected shoes is no longer available');
 
           const sizeRow = selectSize.get(shoeId, sizeLabel);
           if (!sizeRow || sizeRow.stock < quantity) {
@@ -379,11 +407,11 @@ export function createApp() {
 
         let usedWalletId = null;
 
-        if (paymentMethod === 'wallet') {
+        if (rawMethod === 'wallet') {
           if (!primaryWallet || primaryWallet.balance_cents < totalCents) {
             throw new HttpError(
               400,
-              'Insufficient Alder Wallet balance. Add dummy funds or pay with Dummy Card.'
+              'Insufficient Member Balance. Top up your balance or pay via bKash, Nagad, or Cash on Delivery.'
             );
           }
 
@@ -401,23 +429,28 @@ export function createApp() {
         }
 
         const orderNumber = makeCode('ORD');
+        const orderStatus = rawMethod === 'cod' ? 'pending_cod' : 'confirmed';
+
         const orderInsert = db
           .prepare(
             `INSERT INTO orders (
-              order_number, customer_name, customer_email, shipping_address,
-              payment_method, wallet_id, subtotal_cents, shipping_cents, total_cents, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')`
+              order_number, customer_name, customer_email, customer_phone, shipping_address,
+              payment_method, payment_reference, wallet_id, subtotal_cents, shipping_cents, total_cents, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             orderNumber,
             customerName,
             customerEmail,
+            customerPhone,
             shippingAddress,
-            paymentMethod,
+            rawMethod,
+            paymentReference,
             usedWalletId,
             subtotalCents,
             shippingCents,
-            totalCents
+            totalCents,
+            orderStatus
           );
 
         const orderId = Number(orderInsert.lastInsertRowid);
@@ -436,7 +469,7 @@ export function createApp() {
           );
         }
 
-        if (paymentMethod === 'wallet' && primaryWallet) {
+        if (rawMethod === 'wallet' && primaryWallet) {
           db.prepare(
             `INSERT INTO wallet_transactions
               (reference_code, tx_type, from_wallet_id, to_wallet_id, amount_cents, note, status)
@@ -524,12 +557,10 @@ export function createApp() {
     }
   });
 
-  // Unknown API routes return clean JSON 404
   app.use('/api', (req, res) => {
     res.status(404).json({ error: 'API route not found' });
   });
 
-  // Static production build
   if (fs.existsSync(PUBLIC_DIST)) {
     app.use(
       '/assets',
@@ -544,7 +575,6 @@ export function createApp() {
     });
   }
 
-  // Global error handler
   app.use((err, req, res, _next) => {
     const status = err.status || 500;
     if (status >= 500) {
@@ -563,6 +593,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const app = createApp();
   app.listen(port, '0.0.0.0', () => {
     console.log(`Alder & Sole server listening on http://0.0.0.0:${port}`);
-    console.log(`SQLite database: ${getDbPath()}`);
+    console.log(`Database path: ${getDbPath()}`);
   });
 }

@@ -1,8 +1,43 @@
-import { CheckCircle2, CreditCard, Minus, Plus, Trash2, Wallet, X } from 'lucide-react';
+import {
+  Banknote,
+  CheckCircle2,
+  CreditCard,
+  Minus,
+  Plus,
+  Smartphone,
+  Trash2,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { EASE_OUT } from './MotionPrimitives';
 import { formatCurrency } from '../lib/format';
+
+const PAYMENT_OPTIONS = [
+  { id: 'bkash', label: 'bKash', detail: 'Mobile wallet', icon: Smartphone },
+  { id: 'nagad', label: 'Nagad', detail: 'Mobile wallet', icon: Smartphone },
+  { id: 'cod', label: 'Cash on Delivery', detail: 'Pay on arrival', icon: Banknote },
+  { id: 'card', label: 'Card', detail: 'Visa / Mastercard', icon: CreditCard },
+  { id: 'wallet', label: 'Member Wallet', detail: 'Store balance', icon: Wallet },
+];
+
+function paymentMethodName(method) {
+  switch (method) {
+    case 'bkash':
+      return 'bKash';
+    case 'nagad':
+      return 'Nagad';
+    case 'cod':
+      return 'Cash on Delivery';
+    case 'card':
+      return 'Card';
+    case 'wallet':
+      return 'Member Wallet';
+    default:
+      return method;
+  }
+}
 
 export function BagDrawer({
   isOpen,
@@ -13,10 +48,12 @@ export function BagDrawer({
   onRemoveItem,
   onPlaceOrder,
 }) {
-  const [customerName, setCustomerName] = useState('Ariful Islam');
-  const [customerEmail, setCustomerEmail] = useState('ariful@alderandsole.example');
-  const [shippingAddress, setShippingAddress] = useState('House 18, Road 11, Banani, Dhaka');
-  const [paymentMethod, setPaymentMethod] = useState('wallet');
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('bkash');
+  const [paymentAccount, setPaymentAccount] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
@@ -46,11 +83,18 @@ export function BagDrawer({
     setError('');
     setSubmitting(true);
     try {
+      const accountToSend =
+        (paymentMethod === 'bkash' || paymentMethod === 'nagad') && !paymentAccount.trim()
+          ? customerPhone
+          : paymentAccount;
+
       const order = await onPlaceOrder({
         customerName,
         customerEmail,
+        customerPhone,
         shippingAddress,
         paymentMethod,
+        paymentAccount: accountToSend,
         items: bag.map((i) => ({
           shoeId: i.shoeId,
           sizeLabel: i.sizeLabel,
@@ -89,7 +133,7 @@ export function BagDrawer({
           >
             <div className="flex h-16 items-center justify-between border-b border-[#1f1b16]/10 px-6">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-medium text-[#1f1b16]">Bag &amp; checkout</h2>
+                <h2 className="text-base font-medium text-[#1f1b16]">Shopping bag</h2>
                 <span className="font-mono text-xs tabular-nums text-[#7b7266]">
                   ({bag.reduce((sum, i) => sum + i.quantity, 0)})
                 </span>
@@ -109,17 +153,22 @@ export function BagDrawer({
                 <div className="rounded-xl border border-[#16a34a]/25 bg-[#16a34a]/6 p-5">
                   <div className="flex items-center gap-2 text-[#16a34a]">
                     <CheckCircle2 size={18} strokeWidth={1.5} />
-                    <span className="text-sm font-medium">Order confirmed</span>
+                    <span className="text-sm font-medium">
+                      {completedOrder.payment_method === 'cod'
+                        ? 'Order placed for Cash on Delivery'
+                        : 'Order confirmed'}
+                    </span>
                   </div>
                   <p className="mt-2 font-mono text-xs text-[#1f1b16]">
-                    {completedOrder.order_number}
+                    Order {completedOrder.order_number}
                   </p>
-                  <p className="mt-1 text-sm text-[#5e554a]">
-                    Saved to SQLite order history and inventory updated. Paid{' '}
+                  <p className="mt-1.5 text-sm text-[#5e554a]">
+                    Thank you, {completedOrder.customer_name}. Your total of{' '}
                     <span className="font-mono tabular-nums text-[#1f1b16]">
                       {formatCurrency(completedOrder.total_cents)}
                     </span>{' '}
-                    via {completedOrder.payment_method === 'wallet' ? 'Alder Wallet' : 'Dummy Card'}.
+                    is recorded under {paymentMethodName(completedOrder.payment_method)}
+                    {completedOrder.payment_reference ? ` (${completedOrder.payment_reference})` : ''}.
                   </p>
                   <button
                     type="button"
@@ -129,7 +178,7 @@ export function BagDrawer({
                     }}
                     className="mt-4 inline-flex h-9 items-center justify-center rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-4 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df]"
                   >
-                    Continue browsing
+                    Continue shopping
                   </button>
                 </div>
               ) : null}
@@ -138,7 +187,7 @@ export function BagDrawer({
                 <div className="flex h-64 flex-col items-center justify-center text-center">
                   <p className="text-sm font-medium text-[#1f1b16]">Your bag is empty</p>
                   <p className="mt-1 text-xs text-[#7b7266]">
-                    Pick any silhouette and US size to test checkout
+                    Choose a silhouette and US size from the collection to begin checkout
                   </p>
                 </div>
               ) : null}
@@ -204,94 +253,159 @@ export function BagDrawer({
 
                   <form onSubmit={handleCheckout} className="stitch-divider mt-6 space-y-4 pt-5">
                     <div>
-                      <span className="block text-xs text-[#5e554a]">Dummy payment method</span>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('wallet')}
-                          className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 ${
-                            paymentMethod === 'wallet'
-                              ? 'border-[#1f1b16] bg-[#1f1b16] text-[#fdfbf7]'
-                              : 'border-[#1f1b16]/12 bg-[#f7f4ee] text-[#1f1b16]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5 text-xs font-medium">
-                            <Wallet size={14} strokeWidth={1.5} />
-                            <span>Alder Wallet</span>
-                          </div>
-                          <span
-                            className={`mt-1 font-mono text-xs tabular-nums ${
-                              paymentMethod === 'wallet' ? 'text-[#fdfbf7]/75' : 'text-[#7b7266]'
-                            }`}
-                          >
-                            {formatCurrency(walletBalanceCents)}
-                          </span>
-                        </button>
+                      <span className="block text-xs font-medium text-[#1f1b16]">
+                        Delivery details
+                      </span>
+                      <div className="mt-2 space-y-3">
+                        <div>
+                          <label htmlFor="checkout-name" className="block text-xs text-[#5e554a]">
+                            Full name
+                          </label>
+                          <input
+                            id="checkout-name"
+                            type="text"
+                            required
+                            placeholder="Nadia Rahman"
+                            value={customerName}
+                            onChange={(e) => setCustomerName(e.target.value)}
+                            className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                          />
+                        </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('dummy_card')}
-                          className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 ${
-                            paymentMethod === 'dummy_card'
-                              ? 'border-[#1f1b16] bg-[#1f1b16] text-[#fdfbf7]'
-                              : 'border-[#1f1b16]/12 bg-[#f7f4ee] text-[#1f1b16]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5 text-xs font-medium">
-                            <CreditCard size={14} strokeWidth={1.5} />
-                            <span>Dummy Card</span>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label htmlFor="checkout-phone" className="block text-xs text-[#5e554a]">
+                              Mobile number
+                            </label>
+                            <input
+                              id="checkout-phone"
+                              type="tel"
+                              required
+                              placeholder="01711-000000"
+                              value={customerPhone}
+                              onChange={(e) => setCustomerPhone(e.target.value)}
+                              className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                            />
                           </div>
-                          <span
-                            className={`mt-1 font-mono text-xs tabular-nums ${
-                              paymentMethod === 'dummy_card' ? 'text-[#fdfbf7]/75' : 'text-[#7b7266]'
-                            }`}
-                          >
-                            •••• 4242
-                          </span>
-                        </button>
+
+                          <div>
+                            <label htmlFor="checkout-email" className="block text-xs text-[#5e554a]">
+                              Email address
+                            </label>
+                            <input
+                              id="checkout-email"
+                              type="email"
+                              required
+                              placeholder="name@email.com"
+                              value={customerEmail}
+                              onChange={(e) => setCustomerEmail(e.target.value)}
+                              className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="checkout-address" className="block text-xs text-[#5e554a]">
+                            Delivery address
+                          </label>
+                          <input
+                            id="checkout-address"
+                            type="text"
+                            required
+                            placeholder="House 18, Road 11, Banani, Dhaka"
+                            value={shippingAddress}
+                            onChange={(e) => setShippingAddress(e.target.value)}
+                            className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                          />
+                        </div>
                       </div>
                     </div>
 
                     <div>
-                      <label htmlFor="checkout-name" className="block text-xs text-[#5e554a]">
-                        Full name
-                      </label>
-                      <input
-                        id="checkout-name"
-                        type="text"
-                        required
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
-                      />
-                    </div>
+                      <span className="block text-xs font-medium text-[#1f1b16]">
+                        Payment method
+                      </span>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        {PAYMENT_OPTIONS.map((opt) => {
+                          const Icon = opt.icon;
+                          const selected = paymentMethod === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setPaymentMethod(opt.id);
+                                setError('');
+                              }}
+                              className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 ${
+                                opt.id === 'wallet' ? 'col-span-2' : ''
+                              } ${
+                                selected
+                                  ? 'border-[#1f1b16] bg-[#1f1b16] text-[#fdfbf7]'
+                                  : 'border-[#1f1b16]/12 bg-[#f7f4ee] text-[#1f1b16] hover:border-[#1f1b16]/25'
+                              }`}
+                            >
+                              <div className="flex w-full items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                                  <Icon size={14} strokeWidth={1.5} />
+                                  <span>{opt.label}</span>
+                                </span>
+                                {opt.id === 'wallet' ? (
+                                  <span
+                                    className={`font-mono text-xs tabular-nums ${
+                                      selected ? 'text-[#fdfbf7]/80' : 'text-[#7b7266]'
+                                    }`}
+                                  >
+                                    {formatCurrency(walletBalanceCents)}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <span
+                                className={`mt-1 text-xs ${
+                                  selected ? 'text-[#fdfbf7]/75' : 'text-[#7b7266]'
+                                }`}
+                              >
+                                {opt.detail}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                    <div>
-                      <label htmlFor="checkout-email" className="block text-xs text-[#5e554a]">
-                        Email address
-                      </label>
-                      <input
-                        id="checkout-email"
-                        type="email"
-                        required
-                        value={customerEmail}
-                        onChange={(e) => setCustomerEmail(e.target.value)}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
-                      />
-                    </div>
+                      {paymentMethod === 'bkash' || paymentMethod === 'nagad' ? (
+                        <div className="mt-3 rounded-xl border border-[#1f1b16]/10 bg-[#f7f4ee] p-3">
+                          <label htmlFor="mobile-pay-account" className="block text-xs text-[#5e554a]">
+                            {paymentMethod === 'bkash' ? 'bKash' : 'Nagad'} wallet number
+                          </label>
+                          <input
+                            id="mobile-pay-account"
+                            type="tel"
+                            required
+                            placeholder="01711-000000"
+                            value={paymentAccount}
+                            onChange={(e) => setPaymentAccount(e.target.value)}
+                            className="mt-1.5 h-9 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 font-mono text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                          />
+                        </div>
+                      ) : null}
 
-                    <div>
-                      <label htmlFor="checkout-address" className="block text-xs text-[#5e554a]">
-                        Delivery address
-                      </label>
-                      <input
-                        id="checkout-address"
-                        type="text"
-                        required
-                        value={shippingAddress}
-                        onChange={(e) => setShippingAddress(e.target.value)}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
-                      />
+                      {paymentMethod === 'card' ? (
+                        <div className="mt-3 rounded-xl border border-[#1f1b16]/10 bg-[#f7f4ee] p-3">
+                          <label htmlFor="card-digits" className="block text-xs text-[#5e554a]">
+                            Card number
+                          </label>
+                          <input
+                            id="card-digits"
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            placeholder="4532 •••• •••• 4242"
+                            value={paymentAccount}
+                            onChange={(e) => setPaymentAccount(e.target.value)}
+                            className="mt-1.5 h-9 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 font-mono text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                          />
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className="stitch-divider space-y-2 pt-4 text-sm">
@@ -311,7 +425,8 @@ export function BagDrawer({
 
                     {insufficientWallet ? (
                       <p className="text-xs text-[#dc2626]">
-                        Wallet balance is lower than order total. Top up dummy funds or select Dummy Card
+                        Your Member Wallet balance is below the order total. Choose bKash, Nagad,
+                        Cash on Delivery, or add funds first
                       </p>
                     ) : null}
 
@@ -324,8 +439,10 @@ export function BagDrawer({
                       className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#b84a27] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:cursor-not-allowed disabled:bg-[#efe9df] disabled:text-[#7b7266]"
                     >
                       {submitting
-                        ? 'Recording order'
-                        : `Pay ${formatCurrency(totalCents)} (${paymentMethod === 'wallet' ? 'Wallet' : 'Dummy Card'})`}
+                        ? 'Processing order'
+                        : paymentMethod === 'cod'
+                          ? `Confirm Cash on Delivery (${formatCurrency(totalCents)})`
+                          : `Pay ${formatCurrency(totalCents)} with ${paymentMethodName(paymentMethod)}`}
                     </motion.button>
                   </form>
                 </div>
