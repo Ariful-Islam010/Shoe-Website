@@ -144,36 +144,92 @@ export function BagDrawer({
 
             <div className="flex-1 overflow-y-auto p-6">
               {completedOrder && bag.length === 0 ? (
-                <div className="rounded-xl border border-[#16a34a]/25 bg-[#16a34a]/6 p-5">
-                  <div className="flex items-center gap-2 text-[#16a34a]">
-                    <CheckCircle2 size={18} strokeWidth={1.5} />
-                    <span className="text-sm font-medium">
-                      {completedOrder.payment_method === 'cod'
-                        ? 'Order placed for Cash on Delivery'
-                        : 'Order confirmed'}
+                <div className="rounded-xl border border-[#1f1b16]/12 bg-[#f7f4ee] p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-medium text-[#1f1b16]">
+                      <CheckCircle2 size={15} strokeWidth={1.5} className="text-[#16a34a]" />
+                      <span>
+                        {completedOrder.payment_method === 'cod'
+                          ? 'Cash on Delivery confirmed'
+                          : 'Order confirmed'}
+                      </span>
+                    </span>
+                    <span className="font-mono text-xs text-[#5e554a]">
+                      {completedOrder.order_number}
                     </span>
                   </div>
-                  <p className="mt-2 font-mono text-xs text-[#1f1b16]">
-                    Order {completedOrder.order_number}
+
+                  <h3 className="mt-4 text-lg font-medium text-[#1f1b16]">
+                    Thank you, {completedOrder.customer_name}
+                  </h3>
+                  <p className="mt-1 text-sm text-[#5e554a]">
+                    We are preparing your footwear for dispatch. Keep your order number to check
+                    delivery status anytime.
                   </p>
-                  <p className="mt-1.5 text-sm text-[#5e554a]">
-                    Thank you, {completedOrder.customer_name}. Your order of{' '}
-                    <span className="font-mono tabular-nums text-[#1f1b16]">
-                      {formatCurrency(completedOrder.total_cents)}
-                    </span>{' '}
-                    is confirmed via {paymentMethodName(completedOrder.payment_method)}. Save your
-                    order number to track delivery anytime.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCompletedOrder(null);
-                      onClose();
-                    }}
-                    className="mt-4 inline-flex h-9 items-center justify-center rounded-lg border border-[#1f1b16]/15 bg-[#fdfbf7] px-4 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df]"
-                  >
-                    Continue shopping
-                  </button>
+
+                  <dl className="stitch-divider mt-4 space-y-2.5 pt-4 text-xs">
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-[#7b7266]">Payment</dt>
+                      <dd className="font-mono text-[#1f1b16]">
+                        {paymentMethodName(completedOrder.payment_method)}
+                        {completedOrder.payment_reference && completedOrder.payment_method !== 'cod'
+                          ? ` · ${completedOrder.payment_reference}`
+                          : ''}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-[#7b7266]">Deliver to</dt>
+                      <dd className="text-right text-[#1f1b16]">
+                        {completedOrder.shipping_address}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-[#7b7266]">Contact</dt>
+                      <dd className="font-mono text-[#1f1b16]">{completedOrder.customer_phone}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="stitch-divider mt-4 space-y-2 pt-4">
+                    {(completedOrder.items || []).map((item, idx) => (
+                      <div key={idx} className="flex justify-between text-xs text-[#5e554a]">
+                        <span>
+                          {item.quantity}x {item.shoe_name} ({item.size_label})
+                        </span>
+                        <span className="font-mono tabular-nums text-[#1f1b16]">
+                          {formatCurrency(item.unit_price_cents * item.quantity)}
+                        </span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between pt-2 text-sm font-medium text-[#1f1b16]">
+                      <span>Total</span>
+                      <span className="font-mono tabular-nums">
+                        {formatCurrency(completedOrder.total_cents)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompletedOrder(null);
+                        onClose();
+                      }}
+                      className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26]"
+                    >
+                      Continue shopping
+                    </button>
+                    <a
+                      href="#track-order"
+                      onClick={() => {
+                        setCompletedOrder(null);
+                        onClose();
+                      }}
+                      className="inline-flex h-9 items-center justify-center rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-4 text-xs font-medium text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
+                    >
+                      Track order
+                    </a>
+                  </div>
                 </div>
               ) : null}
 

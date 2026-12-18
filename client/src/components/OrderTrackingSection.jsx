@@ -139,8 +139,9 @@ export function OrderTrackingSection({ myRecentOrders }) {
                       {trackedOrder.order_number}
                     </span>
                   </div>
-                  <span className="rounded-md bg-[#16a34a]/10 px-2.5 py-1 font-mono text-xs text-[#16a34a]">
-                    {formatStatusLabel(trackedOrder.status)}
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#1f1b16]/10 bg-[#f7f4ee] px-2.5 py-1 font-mono text-xs text-[#1f1b16]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#16a34a]" />
+                    <span>{formatStatusLabel(trackedOrder.status)}</span>
                   </span>
                 </div>
 

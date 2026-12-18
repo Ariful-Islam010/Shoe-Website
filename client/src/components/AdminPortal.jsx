@@ -312,10 +312,8 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         {banner ? (
           <div
-            className={`rounded-xl border px-4 py-3 text-sm ${
-              banner.type === 'error'
-                ? 'border-[#dc2626]/25 bg-[#dc2626]/6 text-[#dc2626]'
-                : 'border-[#16a34a]/25 bg-[#16a34a]/6 text-[#16a34a]'
+            className={`rounded-xl border border-[#1f1b16]/12 bg-[#fdfbf7] px-4 py-3 text-sm ${
+              banner.type === 'error' ? 'text-[#dc2626]' : 'text-[#1f1b16]'
             }`}
           >
             {banner.text}
