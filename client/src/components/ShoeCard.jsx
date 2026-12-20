@@ -35,7 +35,7 @@ export function ShoeCard({ shoe, index, onAddToBag, onInspect }) {
         <img
           src={shoe.image_url}
           alt={`${shoe.name} in ${shoe.colorway}`}
-          loading={index < 3 ? 'eager' : 'lazy'}
+          decoding="async"
           className="h-full w-full object-cover object-center"
         />
         <span className="absolute top-3 left-3 rounded-md border border-[#1f1b16]/10 bg-[#fdfbf7]/90 px-2.5 py-1 font-mono text-xs text-[#5e554a]">

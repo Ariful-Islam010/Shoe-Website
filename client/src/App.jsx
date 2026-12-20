@@ -1,11 +1,9 @@
-import { ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { ArrowRight, Menu, Pause, Play, Search, ShoppingBag, X } from 'lucide-react';
 import {
   AnimatePresence,
   MotionConfig,
   motion,
-  useMotionValue,
   useReducedMotion,
-  useSpring,
 } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
@@ -28,135 +26,123 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
-const SHOWROOM_SLIDES = [
+const SHOWROOM_REEL = [
   {
     src: '/images/hero-shoe.jpg',
-    label: 'Archive 01 · Oatmeal Suede / Crepe',
+    caption: '01 · Limestone & natural crepe',
     alt: 'Alder & Sole oatmeal suede and natural crepe sneaker on warm limestone',
+    from: { scale: 1.02, x: '-2%', y: '0%' },
+    to: { scale: 1.12, x: '2%', y: '-1.5%' },
   },
   {
     src: '/images/shoe-runner.jpg',
-    label: 'Kestrel 01 · Bone / Terracotta',
+    caption: '02 · Full-grain calfskin & knit',
     alt: 'Kestrel 01 runner in bone leather and terracotta',
+    from: { scale: 1.12, x: '2%', y: '1%' },
+    to: { scale: 1.03, x: '-2%', y: '-1%' },
   },
   {
     src: '/images/shoe-court.jpg',
-    label: 'Solis Court · Chalk / Raw Gum',
+    caption: '03 · Sidewall-stitched gum cupsole',
     alt: 'Solis Court sneaker in chalk calfskin and raw gum sole',
+    from: { scale: 1.04, x: '-1.5%', y: '-1%' },
+    to: { scale: 1.13, x: '1.5%', y: '1%' },
   },
   {
     src: '/images/shoe-trail.jpg',
-    label: 'Ridge 04 · Olive Moss / Charcoal',
+    caption: '04 · Olive suede & Vibram lug',
     alt: 'Ridge 04 technical trail shoe in olive moss suede',
+    from: { scale: 1.11, x: '1.5%', y: '-1.5%' },
+    to: { scale: 1.03, x: '-1.5%', y: '1.5%' },
   },
   {
     src: '/images/shoe-loafer.jpg',
-    label: 'Vesper Loafer · Espresso / Stacked Welt',
+    caption: '05 · Goodyear-welted espresso suede',
     alt: 'Vesper Loafer in espresso suede with stacked welt',
-  },
-  {
-    src: '/images/shoe-boot.jpg',
-    label: 'Dune Chukka · Raw Sand / Crepe',
-    alt: 'Dune Chukka desert boot in raw sand nubuck',
-  },
-  {
-    src: '/images/shoe-mule.jpg',
-    label: 'Atelier Mule · Caramel Tan / Cork',
-    alt: 'Atelier Mule slip-on in caramel tan bridle leather',
+    from: { scale: 1.03, x: '-2%', y: '1%' },
+    to: { scale: 1.12, x: '2%', y: '-1%' },
   },
 ];
+
+const REEL_DURATION_MS = 4200;
 
 function MovingHeroShoe() {
   const shouldReduceMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const rawX = useMotionValue(0);
-  const rawY = useMotionValue(0);
-  const rotateX = useSpring(rawY, { stiffness: 120, damping: 20 });
-  const rotateY = useSpring(rawX, { stiffness: 120, damping: 20 });
+  const [playing, setPlaying] = useState(true);
 
   useEffect(() => {
-    if (shouldReduceMotion || paused) return;
+    if (shouldReduceMotion || !playing) return;
     const timer = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % SHOWROOM_SLIDES.length);
-    }, 3600);
+      setActiveIndex((prev) => (prev + 1) % SHOWROOM_REEL.length);
+    }, REEL_DURATION_MS);
     return () => clearInterval(timer);
-  }, [shouldReduceMotion, paused]);
+  }, [shouldReduceMotion, playing]);
 
-  function handlePointerMove(e) {
-    if (shouldReduceMotion) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    rawX.set(px * 8);
-    rawY.set(-py * 6);
-  }
-
-  function handlePointerLeave() {
-    rawX.set(0);
-    rawY.set(0);
-    setPaused(false);
-  }
-
-  const currentSlide = SHOWROOM_SLIDES[activeIndex];
+  const currentShot = SHOWROOM_REEL[activeIndex];
 
   return (
-    <motion.div
-      onMouseEnter={() => setPaused(true)}
-      onMouseMove={handlePointerMove}
-      onMouseLeave={handlePointerLeave}
-      style={shouldReduceMotion ? undefined : { perspective: 1000, rotateX, rotateY }}
-      className="relative overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#efe9df]/40"
-    >
+    <div className="relative overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#f7f4ee]">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#f7f4ee]">
-        <AnimatePresence mode="wait">
+        <AnimatePresence initial={false}>
           <motion.img
-            key={currentSlide.src}
-            src={currentSlide.src}
-            alt={currentSlide.alt}
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, x: 24, scale: 1.04 }}
-            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, x: 0, scale: 1.01 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -24, scale: 1.02 }}
-            transition={{ duration: 0.45, ease: EASE_OUT }}
-            className="h-full w-full object-cover will-change-transform"
+            key={currentShot.src}
+            src={currentShot.src}
+            alt={currentShot.alt}
+            initial={
+              shouldReduceMotion
+                ? { opacity: 1 }
+                : { opacity: 0, ...currentShot.from }
+            }
+            animate={
+              shouldReduceMotion
+                ? { opacity: 1 }
+                : playing
+                  ? { opacity: 1, ...currentShot.to }
+                  : { opacity: 1, scale: 1.05, x: '0%', y: '0%' }
+            }
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{
+              opacity: { duration: 0.9, ease: EASE_OUT },
+              scale: { duration: REEL_DURATION_MS / 1000 + 0.9, ease: 'linear' },
+              x: { duration: REEL_DURATION_MS / 1000 + 0.9, ease: 'linear' },
+              y: { duration: REEL_DURATION_MS / 1000 + 0.9, ease: 'linear' },
+            }}
+            className="absolute inset-0 h-full w-full object-cover will-change-transform"
           />
         </AnimatePresence>
       </div>
 
-      <div className="flex items-center justify-between gap-4 border-t border-[#1f1b16]/10 bg-[#fdfbf7]/92 px-5 py-3.5">
-        <AnimatePresence mode="wait">
-          <motion.span
-            key={currentSlide.label}
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={{ duration: 0.22, ease: EASE_OUT }}
-            className="truncate font-mono text-xs text-[#5e554a]"
-          >
-            {currentSlide.label}
-          </motion.span>
-        </AnimatePresence>
-
-        <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label="Showroom slides">
-          {SHOWROOM_SLIDES.map((slide, idx) => {
-            const active = idx === activeIndex;
-            return (
-              <button
-                key={slide.src}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={`View ${slide.label}`}
-                onClick={() => setActiveIndex(idx)}
-                className={`h-1.5 rounded-full transition-colors duration-150 ${
-                  active ? 'w-5 bg-[#b84a27]' : 'w-2 bg-[#1f1b16]/20 hover:bg-[#1f1b16]/40'
-                }`}
-              />
-            );
-          })}
+      {/* Subtle continuous progress bar */}
+      {!shouldReduceMotion && playing ? (
+        <div className="h-[2px] w-full bg-[#1f1b16]/8">
+          <motion.div
+            key={`bar-${activeIndex}`}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: REEL_DURATION_MS / 1000, ease: 'linear' }}
+            style={{ transformOrigin: 'left' }}
+            className="h-full w-full bg-[#b84a27]"
+          />
         </div>
+      ) : (
+        <div className="h-[2px] w-full bg-[#1f1b16]/8" />
+      )}
+
+      <div className="flex items-center justify-between gap-4 bg-[#fdfbf7]/92 px-5 py-3">
+        <span className="truncate font-mono text-xs text-[#5e554a]">{currentShot.caption}</span>
+
+        <button
+          type="button"
+          onClick={() => setPlaying((p) => !p)}
+          aria-label={playing ? 'Pause showroom reel' : 'Play showroom reel'}
+          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#1f1b16]/12 bg-[#f7f4ee] px-2.5 font-mono text-[11px] text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
+        >
+          {playing ? <Pause size={12} strokeWidth={1.5} /> : <Play size={12} strokeWidth={1.5} />}
+          <span>{playing ? 'Pause' : 'Play'}</span>
+        </button>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
