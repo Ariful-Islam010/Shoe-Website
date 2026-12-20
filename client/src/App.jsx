@@ -28,12 +28,60 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
+const SHOWROOM_SLIDES = [
+  {
+    src: '/images/hero-shoe.jpg',
+    label: 'Archive 01 · Oatmeal Suede / Crepe',
+    alt: 'Alder & Sole oatmeal suede and natural crepe sneaker on warm limestone',
+  },
+  {
+    src: '/images/shoe-runner.jpg',
+    label: 'Kestrel 01 · Bone / Terracotta',
+    alt: 'Kestrel 01 runner in bone leather and terracotta',
+  },
+  {
+    src: '/images/shoe-court.jpg',
+    label: 'Solis Court · Chalk / Raw Gum',
+    alt: 'Solis Court sneaker in chalk calfskin and raw gum sole',
+  },
+  {
+    src: '/images/shoe-trail.jpg',
+    label: 'Ridge 04 · Olive Moss / Charcoal',
+    alt: 'Ridge 04 technical trail shoe in olive moss suede',
+  },
+  {
+    src: '/images/shoe-loafer.jpg',
+    label: 'Vesper Loafer · Espresso / Stacked Welt',
+    alt: 'Vesper Loafer in espresso suede with stacked welt',
+  },
+  {
+    src: '/images/shoe-boot.jpg',
+    label: 'Dune Chukka · Raw Sand / Crepe',
+    alt: 'Dune Chukka desert boot in raw sand nubuck',
+  },
+  {
+    src: '/images/shoe-mule.jpg',
+    label: 'Atelier Mule · Caramel Tan / Cork',
+    alt: 'Atelier Mule slip-on in caramel tan bridle leather',
+  },
+];
+
 function MovingHeroShoe() {
   const shouldReduceMotion = useReducedMotion();
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const rotateX = useSpring(rawY, { stiffness: 120, damping: 20 });
   const rotateY = useSpring(rawX, { stiffness: 120, damping: 20 });
+
+  useEffect(() => {
+    if (shouldReduceMotion || paused) return;
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % SHOWROOM_SLIDES.length);
+    }, 3600);
+    return () => clearInterval(timer);
+  }, [shouldReduceMotion, paused]);
 
   function handlePointerMove(e) {
     if (shouldReduceMotion) return;
@@ -47,43 +95,66 @@ function MovingHeroShoe() {
   function handlePointerLeave() {
     rawX.set(0);
     rawY.set(0);
+    setPaused(false);
   }
+
+  const currentSlide = SHOWROOM_SLIDES[activeIndex];
 
   return (
     <motion.div
+      onMouseEnter={() => setPaused(true)}
       onMouseMove={handlePointerMove}
       onMouseLeave={handlePointerLeave}
       style={shouldReduceMotion ? undefined : { perspective: 1000, rotateX, rotateY }}
       className="relative overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#efe9df]/40"
     >
-      <div className="aspect-[4/3] w-full overflow-hidden">
-        <motion.img
-          src="/images/hero-shoe.jpg"
-          alt="Alder & Sole oatmeal suede and natural crepe sneaker on warm limestone"
-          animate={
-            shouldReduceMotion
-              ? undefined
-              : {
-                  scale: [1.04, 1.08, 1.04],
-                  x: [-8, 8, -8],
-                  y: [-4, 4, -4],
-                }
-          }
-          transition={
-            shouldReduceMotion
-              ? undefined
-              : {
-                  duration: 9,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                }
-          }
-          className="h-full w-full object-cover will-change-transform"
-        />
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#f7f4ee]">
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={currentSlide.src}
+            src={currentSlide.src}
+            alt={currentSlide.alt}
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, x: 24, scale: 1.04 }}
+            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, x: 0, scale: 1.01 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -24, scale: 1.02 }}
+            transition={{ duration: 0.45, ease: EASE_OUT }}
+            className="h-full w-full object-cover will-change-transform"
+          />
+        </AnimatePresence>
       </div>
-      <div className="flex items-center justify-between border-t border-[#1f1b16]/10 bg-[#fdfbf7]/92 px-5 py-3.5 font-mono text-xs text-[#5e554a]">
-        <span>Oatmeal Suede / Crepe</span>
-        <span className="tabular-nums text-[#1f1b16]">$185.00</span>
+
+      <div className="flex items-center justify-between gap-4 border-t border-[#1f1b16]/10 bg-[#fdfbf7]/92 px-5 py-3.5">
+        <AnimatePresence mode="wait">
+          <motion.span
+            key={currentSlide.label}
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: EASE_OUT }}
+            className="truncate font-mono text-xs text-[#5e554a]"
+          >
+            {currentSlide.label}
+          </motion.span>
+        </AnimatePresence>
+
+        <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label="Showroom slides">
+          {SHOWROOM_SLIDES.map((slide, idx) => {
+            const active = idx === activeIndex;
+            return (
+              <button
+                key={slide.src}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-label={`View ${slide.label}`}
+                onClick={() => setActiveIndex(idx)}
+                className={`h-1.5 rounded-full transition-colors duration-150 ${
+                  active ? 'w-5 bg-[#b84a27]' : 'w-2 bg-[#1f1b16]/20 hover:bg-[#1f1b16]/40'
+                }`}
+              />
+            );
+          })}
+        </div>
       </div>
     </motion.div>
   );
