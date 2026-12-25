@@ -1,10 +1,5 @@
-import { ArrowRight, Menu, Pause, Play, Search, ShoppingBag, X } from 'lucide-react';
-import {
-  AnimatePresence,
-  MotionConfig,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { ArrowRight, Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminPortal } from './components/AdminPortal';
 import { BagDrawer } from './components/BagDrawer';
@@ -13,6 +8,15 @@ import { ShoeCard } from './components/ShoeCard';
 import { ShoeDetailModal } from './components/ShoeDetailModal';
 
 const CATEGORIES = ['All', 'Runner', 'Court', 'Trail', 'Loafer', 'Boot', 'Slip-On'];
+
+const HERO_LINEUP = [
+  { label: 'Runner', category: 'Runner' },
+  { label: 'Court', category: 'Court' },
+  { label: 'Trail', category: 'Trail' },
+  { label: 'Boot', category: 'Boot' },
+  { label: 'Loafer', category: 'Loafer' },
+  { label: 'Slip-On', category: 'Slip-On' },
+];
 
 async function apiRequest(url, options = {}) {
   const res = await fetch(url, {
@@ -26,123 +30,37 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
-const SHOWROOM_REEL = [
-  {
-    src: '/images/hero-shoe.jpg',
-    caption: '01 · Limestone & natural crepe',
-    alt: 'Alder & Sole oatmeal suede and natural crepe sneaker on warm limestone',
-    from: { scale: 1.02, x: '-2%', y: '0%' },
-    to: { scale: 1.12, x: '2%', y: '-1.5%' },
-  },
-  {
-    src: '/images/shoe-runner.jpg',
-    caption: '02 · Full-grain calfskin & knit',
-    alt: 'Kestrel 01 runner in bone leather and terracotta',
-    from: { scale: 1.12, x: '2%', y: '1%' },
-    to: { scale: 1.03, x: '-2%', y: '-1%' },
-  },
-  {
-    src: '/images/shoe-court.jpg',
-    caption: '03 · Sidewall-stitched gum cupsole',
-    alt: 'Solis Court sneaker in chalk calfskin and raw gum sole',
-    from: { scale: 1.04, x: '-1.5%', y: '-1%' },
-    to: { scale: 1.13, x: '1.5%', y: '1%' },
-  },
-  {
-    src: '/images/shoe-trail.jpg',
-    caption: '04 · Olive suede & Vibram lug',
-    alt: 'Ridge 04 technical trail shoe in olive moss suede',
-    from: { scale: 1.11, x: '1.5%', y: '-1.5%' },
-    to: { scale: 1.03, x: '-1.5%', y: '1.5%' },
-  },
-  {
-    src: '/images/shoe-loafer.jpg',
-    caption: '05 · Goodyear-welted espresso suede',
-    alt: 'Vesper Loafer in espresso suede with stacked welt',
-    from: { scale: 1.03, x: '-2%', y: '1%' },
-    to: { scale: 1.12, x: '2%', y: '-1%' },
-  },
-];
-
-const REEL_DURATION_MS = 4200;
-
-function MovingHeroShoe() {
-  const shouldReduceMotion = useReducedMotion();
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-
-  useEffect(() => {
-    if (shouldReduceMotion || !playing) return;
-    const timer = setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % SHOWROOM_REEL.length);
-    }, REEL_DURATION_MS);
-    return () => clearInterval(timer);
-  }, [shouldReduceMotion, playing]);
-
-  const currentShot = SHOWROOM_REEL[activeIndex];
-
+function HeroCollectionShowcase({ onSelectCategory }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#f7f4ee]">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#f7f4ee]">
-        <AnimatePresence initial={false}>
-          <motion.img
-            key={currentShot.src}
-            src={currentShot.src}
-            alt={currentShot.alt}
-            initial={
-              shouldReduceMotion
-                ? { opacity: 1 }
-                : { opacity: 0, ...currentShot.from }
-            }
-            animate={
-              shouldReduceMotion
-                ? { opacity: 1 }
-                : playing
-                  ? { opacity: 1, ...currentShot.to }
-                  : { opacity: 1, scale: 1.05, x: '0%', y: '0%' }
-            }
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0 }}
-            transition={{
-              opacity: { duration: 0.9, ease: EASE_OUT },
-              scale: { duration: REEL_DURATION_MS / 1000 + 0.9, ease: 'linear' },
-              x: { duration: REEL_DURATION_MS / 1000 + 0.9, ease: 'linear' },
-              y: { duration: REEL_DURATION_MS / 1000 + 0.9, ease: 'linear' },
-            }}
-            className="absolute inset-0 h-full w-full object-cover will-change-transform"
-          />
-        </AnimatePresence>
+    <figure className="group overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-2.5 shadow-[0_24px_60px_-36px_rgba(31,27,22,0.28)]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#f7f4ee]">
+        <img
+          src="/images/hero-collection.jpg"
+          alt="Alder & Sole six-shoe studio collection on stepped limestone plinths: Vesper Loafer, Dune Chukka Boot, Ridge 04 Trail, Kestrel 01 Runner, Solis Court, and Atelier Mule"
+          fetchPriority="high"
+          className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+        />
       </div>
 
-      {/* Subtle continuous progress bar */}
-      {!shouldReduceMotion && playing ? (
-        <div className="h-[2px] w-full bg-[#1f1b16]/8">
-          <motion.div
-            key={`bar-${activeIndex}`}
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: REEL_DURATION_MS / 1000, ease: 'linear' }}
-            style={{ transformOrigin: 'left' }}
-            className="h-full w-full bg-[#b84a27]"
-          />
+      <figcaption className="flex flex-col gap-2.5 px-2.5 pt-3.5 pb-1 sm:flex-row sm:items-center sm:justify-between">
+        <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tracking-[0.02em] text-[#5e554a]">
+          Studio lineup
+        </span>
+
+        <div className="flex flex-wrap items-center gap-1.5 sm:justify-end" aria-label="Jump to footwear category">
+          {HERO_LINEUP.map((item) => (
+            <button
+              key={item.category}
+              type="button"
+              onClick={() => onSelectCategory(item.category)}
+              className="whitespace-nowrap rounded-md border border-[#1f1b16]/10 bg-[#f7f4ee] px-2 py-1 font-mono text-[11px] text-[#5e554a] transition-colors duration-150 hover:border-[#1f1b16]/25 hover:bg-[#efe9df] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-1"
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-      ) : (
-        <div className="h-[2px] w-full bg-[#1f1b16]/8" />
-      )}
-
-      <div className="flex items-center justify-between gap-4 bg-[#fdfbf7]/92 px-5 py-3">
-        <span className="truncate font-mono text-xs text-[#5e554a]">{currentShot.caption}</span>
-
-        <button
-          type="button"
-          onClick={() => setPlaying((p) => !p)}
-          aria-label={playing ? 'Pause showroom reel' : 'Play showroom reel'}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#1f1b16]/12 bg-[#f7f4ee] px-2.5 font-mono text-[11px] text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df]"
-        >
-          {playing ? <Pause size={12} strokeWidth={1.5} /> : <Play size={12} strokeWidth={1.5} />}
-          <span>{playing ? 'Pause' : 'Play'}</span>
-        </button>
-      </div>
-    </div>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -277,6 +195,15 @@ export default function App() {
     return res.order;
   }
 
+  function handleJumpToCategory(category) {
+    setActiveCategory(category);
+    setSearchQuery('');
+    const section = document.getElementById('collection');
+    if (section) {
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   const bagCount = bag.reduce((sum, item) => sum + item.quantity, 0);
 
   if (route === 'admin') {
@@ -382,23 +309,24 @@ export default function App() {
         </header>
 
         <main id="top">
-          {/* Hero Split with Animated Studio Shoe Cover */}
-          <section className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8">
+          {/* Hero Split with Multi-Shoe Studio Showcase */}
+          <section className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6 md:pt-14 md:pb-24 lg:px-8">
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-              <div className="lg:col-span-6">
+              <div className="lg:col-span-5">
                 <FadeRise>
                   <h1
                     style={{ fontFamily: 'var(--font-serif)' }}
-                    className="text-[40px] leading-[1.04] font-normal tracking-[-0.025em] text-[#1f1b16] sm:text-6xl lg:text-[68px]"
+                    className="text-[40px] leading-[1.04] font-normal tracking-[-0.025em] text-[#1f1b16] sm:text-5xl lg:text-[62px]"
                   >
                     Footwear built to be resoled, worn daily
                   </h1>
-                  <p className="mt-5 max-w-lg text-lg leading-relaxed text-[#5e554a]">
-                    Full-grain calfskin uppers stitched to replaceable natural crepe and Vibram
-                    outsoles. Delivered nationwide with bKash, Nagad, card, or Cash on Delivery.
+                  <p className="mt-5 max-w-md text-base leading-relaxed text-[#5e554a] sm:text-lg">
+                    Full-grain calfskin and suede uppers stitched to replaceable natural crepe and
+                    Vibram outsoles. Delivered nationwide with bKash, Nagad, card, or Cash on
+                    Delivery.
                   </p>
 
-                  <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <div className="mt-7 flex flex-wrap items-center gap-3">
                     <motion.a
                       href="#collection"
                       whileTap={{ scale: 0.98 }}
@@ -409,12 +337,27 @@ export default function App() {
                       <ArrowRight size={16} strokeWidth={1.5} />
                     </motion.a>
                   </div>
+
+                  <dl className="stitch-divider mt-9 grid grid-cols-3 gap-4 pt-5">
+                    <div>
+                      <dt className="font-mono text-[11px] text-[#7b7266]">Lineup</dt>
+                      <dd className="mt-1 text-sm font-medium text-[#1f1b16]">6 silhouettes</dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-[11px] text-[#7b7266]">Outsoles</dt>
+                      <dd className="mt-1 text-sm font-medium text-[#1f1b16]">Crepe &amp; Vibram</dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-[11px] text-[#7b7266]">Delivery</dt>
+                      <dd className="mt-1 text-sm font-medium text-[#1f1b16]">Nationwide</dd>
+                    </div>
+                  </dl>
                 </FadeRise>
               </div>
 
-              <div className="lg:col-span-6">
+              <div className="lg:col-span-7">
                 <FadeRise delay={0.06}>
-                  <MovingHeroShoe />
+                  <HeroCollectionShowcase onSelectCategory={handleJumpToCategory} />
                 </FadeRise>
               </div>
             </div>
