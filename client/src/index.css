@@ -10,7 +10,7 @@
   --color-raised: #efe9df;
   --color-ink: #1f1b16;
   --color-secondary: #5e554a;
-  --color-muted: #7b7266;
+  --color-muted: #6b6257;
   --color-accent: #b84a27;
   --color-accent-hover: #9e3d1e;
 }
@@ -21,6 +21,12 @@
     font-family: var(--font-sans);
     background-color: #f7f4ee;
     color: #1f1b16;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled) {
+    cursor: pointer;
   }
 
   .tabular-nums {

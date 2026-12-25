@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EASE_OUT } from './MotionPrimitives';
 import { formatCurrency } from '../lib/format';
 
@@ -52,6 +52,8 @@ export function BagDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [completedOrder, setCompletedOrder] = useState(null);
+  const closeButtonRef = useRef(null);
+  const openerRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -61,11 +63,26 @@ export function BagDrawer({
 
   useEffect(() => {
     if (!isOpen) return;
+    openerRef.current = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const rafId = requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
+
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+      if (openerRef.current && typeof openerRef.current.focus === 'function') {
+        openerRef.current.focus();
+      }
+    };
   }, [isOpen, onClose]);
 
   const subtotalCents = bag.reduce((sum, item) => sum + item.priceCents * item.quantity, 0);
@@ -122,32 +139,42 @@ export function BagDrawer({
             exit={{ x: '100%' }}
             transition={{ duration: 0.28, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
-            aria-label="Shopping bag and checkout"
-            className="flex h-full w-full max-w-md flex-col border-l border-[#1f1b16]/12 bg-[#fdfbf7]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bag-drawer-title"
+            className="flex h-[100dvh] w-full max-w-md flex-col border-l border-[#1f1b16]/12 bg-[#fdfbf7]"
           >
-            <div className="flex h-16 items-center justify-between border-b border-[#1f1b16]/10 px-6">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#1f1b16]/10 px-4 sm:px-6">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-medium text-[#1f1b16]">Shopping bag</h2>
-                <span className="font-mono text-xs tabular-nums text-[#7b7266]">
+                <h2 id="bag-drawer-title" className="text-base font-medium text-[#1f1b16]">
+                  Shopping bag
+                </h2>
+                <span className="font-mono text-xs tabular-nums text-[#6b6257]">
                   ({bag.reduce((sum, i) => sum + i.quantity, 0)})
                 </span>
               </div>
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Close bag"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#1f1b16]/10 text-[#5e554a] transition-colors duration-150 hover:bg-[#efe9df] hover:text-[#1f1b16]"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#1f1b16]/10 text-[#5e554a] transition-colors duration-150 hover:bg-[#efe9df] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-9 sm:w-9"
               >
-                <X size={16} strokeWidth={1.5} />
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="flex-1 overflow-y-auto p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
               {completedOrder && bag.length === 0 ? (
                 <div className="rounded-xl border border-[#1f1b16]/12 bg-[#f7f4ee] p-5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-xs font-medium text-[#1f1b16]">
-                      <CheckCircle2 size={16} strokeWidth={1.5} className="text-[#16a34a]" />
+                      <CheckCircle2
+                        size={16}
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                        className="text-[#15803d]"
+                      />
                       <span>
                         {completedOrder.payment_method === 'cod'
                           ? 'Cash on Delivery confirmed'
@@ -164,13 +191,13 @@ export function BagDrawer({
                   </h3>
                   <p className="mt-1 text-sm text-[#5e554a]">
                     We are preparing your footwear for dispatch and sent your receipt to{' '}
-                    {completedOrder.customer_email}.
+                    <span className="break-words">{completedOrder.customer_email}</span>.
                   </p>
 
                   <dl className="stitch-divider mt-4 space-y-2.5 pt-4 text-xs">
                     <div className="flex justify-between gap-4">
-                      <dt className="text-[#7b7266]">Payment</dt>
-                      <dd className="font-mono text-[#1f1b16]">
+                      <dt className="shrink-0 text-[#6b6257]">Payment</dt>
+                      <dd className="min-w-0 break-words text-right font-mono text-[#1f1b16]">
                         {paymentMethodName(completedOrder.payment_method)}
                         {completedOrder.payment_reference && completedOrder.payment_method !== 'cod'
                           ? ` · ${completedOrder.payment_reference}`
@@ -178,24 +205,24 @@ export function BagDrawer({
                       </dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-[#7b7266]">Deliver to</dt>
-                      <dd className="text-right text-[#1f1b16]">
+                      <dt className="shrink-0 text-[#6b6257]">Deliver to</dt>
+                      <dd className="min-w-0 break-words text-right text-[#1f1b16]">
                         {completedOrder.shipping_address}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-[#7b7266]">Contact</dt>
+                      <dt className="shrink-0 text-[#6b6257]">Contact</dt>
                       <dd className="font-mono text-[#1f1b16]">{completedOrder.customer_phone}</dd>
                     </div>
                   </dl>
 
                   <div className="stitch-divider mt-4 space-y-2 pt-4">
                     {(completedOrder.items || []).map((item, idx) => (
-                      <div key={idx} className="flex justify-between text-xs text-[#5e554a]">
-                        <span>
+                      <div key={idx} className="flex justify-between gap-3 text-xs text-[#5e554a]">
+                        <span className="min-w-0">
                           {item.quantity}x {item.shoe_name} ({item.size_label})
                         </span>
-                        <span className="font-mono tabular-nums text-[#1f1b16]">
+                        <span className="shrink-0 font-mono tabular-nums text-[#1f1b16]">
                           {formatCurrency(item.unit_price_cents * item.quantity)}
                         </span>
                       </div>
@@ -215,7 +242,7 @@ export function BagDrawer({
                         setCompletedOrder(null);
                         onClose();
                       }}
-                      className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26]"
+                      className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-10"
                     >
                       Continue shopping
                     </button>
@@ -226,7 +253,7 @@ export function BagDrawer({
               {bag.length === 0 && !completedOrder ? (
                 <div className="flex h-64 flex-col items-center justify-center text-center">
                   <p className="text-sm font-medium text-[#1f1b16]">Your bag is empty</p>
-                  <p className="mt-1 text-xs text-[#7b7266]">
+                  <p className="mt-1 max-w-xs text-xs text-[#6b6257]">
                     Choose a silhouette and US size from the collection to begin checkout
                   </p>
                 </div>
@@ -237,44 +264,46 @@ export function BagDrawer({
                   {bag.map((item) => (
                     <div
                       key={`${item.shoeId}-${item.sizeLabel}`}
-                      className="flex gap-4 rounded-xl border border-[#1f1b16]/10 bg-[#f7f4ee] p-3"
+                      className="flex gap-3 rounded-xl border border-[#1f1b16]/10 bg-[#f7f4ee] p-3 sm:gap-4"
                     >
                       <img
                         src={item.imageUrl}
                         alt={item.name}
                         className="h-20 w-20 shrink-0 rounded-lg object-cover"
                       />
-                      <div className="flex flex-1 flex-col justify-between">
+                      <div className="flex min-w-0 flex-1 flex-col justify-between">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-medium text-[#1f1b16]">{item.name}</p>
-                            <p className="font-mono text-xs text-[#7b7266]">{item.sizeLabel}</p>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#1f1b16]">
+                              {item.name}
+                            </p>
+                            <p className="font-mono text-xs text-[#6b6257]">{item.sizeLabel}</p>
                           </div>
-                          <span className="font-mono text-sm tabular-nums text-[#1f1b16]">
+                          <span className="shrink-0 font-mono text-sm tabular-nums text-[#1f1b16]">
                             {formatCurrency(item.priceCents * item.quantity)}
                           </span>
                         </div>
 
-                        <div className="mt-2 flex items-center justify-between">
-                          <div className="inline-flex items-center rounded-md border border-[#1f1b16]/12 bg-[#fdfbf7]">
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <div className="inline-flex items-center rounded-lg border border-[#1f1b16]/12 bg-[#fdfbf7]">
                             <button
                               type="button"
-                              aria-label="Decrease quantity"
+                              aria-label={`Decrease quantity for ${item.name}`}
                               onClick={() => onUpdateQty(item.shoeId, item.sizeLabel, -1)}
-                              className="inline-flex h-7 w-7 items-center justify-center text-[#5e554a] hover:text-[#1f1b16]"
+                              className="inline-flex h-9 w-9 items-center justify-center text-[#5e554a] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] sm:h-8 sm:w-8"
                             >
-                              <Minus size={16} strokeWidth={1.5} />
+                              <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
                             </button>
                             <span className="w-7 text-center font-mono text-xs tabular-nums">
                               {item.quantity}
                             </span>
                             <button
                               type="button"
-                              aria-label="Increase quantity"
+                              aria-label={`Increase quantity for ${item.name}`}
                               onClick={() => onUpdateQty(item.shoeId, item.sizeLabel, 1)}
-                              className="inline-flex h-7 w-7 items-center justify-center text-[#5e554a] hover:text-[#1f1b16]"
+                              className="inline-flex h-9 w-9 items-center justify-center text-[#5e554a] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] sm:h-8 sm:w-8"
                             >
-                              <Plus size={16} strokeWidth={1.5} />
+                              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                             </button>
                           </div>
 
@@ -282,9 +311,9 @@ export function BagDrawer({
                             type="button"
                             onClick={() => onRemoveItem(item.shoeId, item.sizeLabel)}
                             aria-label={`Remove ${item.name}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#7b7266] hover:bg-[#efe9df] hover:text-[#dc2626]"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#6b6257] hover:bg-[#efe9df] hover:text-[#dc2626] focus-visible:outline-2 focus-visible:outline-[#b84a27] sm:h-8 sm:w-8"
                           >
-                            <Trash2 size={16} strokeWidth={1.5} />
+                            <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -305,10 +334,11 @@ export function BagDrawer({
                             id="checkout-name"
                             type="text"
                             required
+                            autoComplete="name"
                             placeholder="Nadia Rahman"
                             value={customerName}
                             onChange={(e) => setCustomerName(e.target.value)}
-                            className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                            className="mt-1 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] placeholder:text-[#6b6257]/75 focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
                           />
                         </div>
 
@@ -321,10 +351,11 @@ export function BagDrawer({
                               id="checkout-phone"
                               type="tel"
                               required
+                              autoComplete="tel"
                               placeholder="01711-000000"
                               value={customerPhone}
                               onChange={(e) => setCustomerPhone(e.target.value)}
-                              className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                              className="mt-1 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-base text-[#1f1b16] placeholder:text-[#6b6257]/75 focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
                             />
                           </div>
 
@@ -336,10 +367,11 @@ export function BagDrawer({
                               id="checkout-email"
                               type="email"
                               required
+                              autoComplete="email"
                               placeholder="name@email.com"
                               value={customerEmail}
                               onChange={(e) => setCustomerEmail(e.target.value)}
-                              className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                              className="mt-1 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] placeholder:text-[#6b6257]/75 focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
                             />
                           </div>
                         </div>
@@ -352,10 +384,11 @@ export function BagDrawer({
                             id="checkout-address"
                             type="text"
                             required
+                            autoComplete="street-address"
                             placeholder="House 18, Road 11, Banani, Dhaka"
                             value={shippingAddress}
                             onChange={(e) => setShippingAddress(e.target.value)}
-                            className="mt-1 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                            className="mt-1 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] placeholder:text-[#6b6257]/75 focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
                           />
                         </div>
                       </div>
@@ -373,23 +406,24 @@ export function BagDrawer({
                             <button
                               key={opt.id}
                               type="button"
+                              aria-pressed={selected}
                               onClick={() => {
                                 setPaymentMethod(opt.id);
                                 setError('');
                               }}
-                              className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 ${
+                              className={`flex min-h-[60px] flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 ${
                                 selected
                                   ? 'border-[#1f1b16] bg-[#1f1b16] text-[#fdfbf7]'
                                   : 'border-[#1f1b16]/12 bg-[#f7f4ee] text-[#1f1b16] hover:border-[#1f1b16]/25'
                               }`}
                             >
                               <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                                <Icon size={16} strokeWidth={1.5} />
+                                <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
                                 <span>{opt.label}</span>
                               </span>
                               <span
                                 className={`mt-1 text-xs ${
-                                  selected ? 'text-[#fdfbf7]/75' : 'text-[#7b7266]'
+                                  selected ? 'text-[#fdfbf7]/80' : 'text-[#6b6257]'
                                 }`}
                               >
                                 {opt.detail}
@@ -411,7 +445,7 @@ export function BagDrawer({
                             placeholder="01711-000000"
                             value={paymentAccount}
                             onChange={(e) => setPaymentAccount(e.target.value)}
-                            className="mt-1.5 h-9 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 font-mono text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                            className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 font-mono text-base text-[#1f1b16] placeholder:text-[#6b6257]/75 focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
                           />
                         </div>
                       ) : null}
@@ -429,34 +463,40 @@ export function BagDrawer({
                             placeholder="4532 •••• •••• 4242"
                             value={paymentAccount}
                             onChange={(e) => setPaymentAccount(e.target.value)}
-                            className="mt-1.5 h-9 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 font-mono text-sm text-[#1f1b16] placeholder:text-[#7b7266]/70 focus:border-[#b84a27] focus:outline-none"
+                            className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 font-mono text-base text-[#1f1b16] placeholder:text-[#6b6257]/75 focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
                           />
                         </div>
                       ) : null}
                     </div>
 
                     <div className="stitch-divider space-y-2 pt-4 text-sm">
-                      <div className="flex justify-between text-[#5e554a]">
+                      <div className="flex justify-between gap-2 text-[#5e554a]">
                         <span>Subtotal</span>
                         <span className="font-mono tabular-nums">{formatCurrency(subtotalCents)}</span>
                       </div>
-                      <div className="flex justify-between text-[#5e554a]">
+                      <div className="flex justify-between gap-2 text-[#5e554a]">
                         <span>Courier shipping (free over $180)</span>
-                        <span className="font-mono tabular-nums">{formatCurrency(shippingCents)}</span>
+                        <span className="shrink-0 font-mono tabular-nums">
+                          {formatCurrency(shippingCents)}
+                        </span>
                       </div>
-                      <div className="flex justify-between pt-1 text-base font-medium text-[#1f1b16]">
+                      <div className="flex justify-between gap-2 pt-1 text-base font-medium text-[#1f1b16]">
                         <span>Total</span>
                         <span className="font-mono tabular-nums">{formatCurrency(totalCents)}</span>
                       </div>
                     </div>
 
-                    {error ? <p className="text-xs text-[#dc2626]">{error}</p> : null}
+                    {error ? (
+                      <p role="alert" className="text-xs text-[#dc2626]">
+                        {error}
+                      </p>
+                    ) : null}
 
                     <motion.button
                       type="submit"
                       whileTap={{ scale: 0.98 }}
                       disabled={submitting}
-                      className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#b84a27] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:cursor-not-allowed disabled:bg-[#efe9df] disabled:text-[#7b7266]"
+                      className="inline-flex h-12 w-full items-center justify-center rounded-lg bg-[#b84a27] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:cursor-not-allowed disabled:bg-[#efe9df] disabled:text-[#6b6257] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-11"
                     >
                       {submitting
                         ? 'Processing order'

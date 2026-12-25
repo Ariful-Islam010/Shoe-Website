@@ -35,26 +35,27 @@ export function ShoeCard({ shoe, index, onAddToBag, onInspect }) {
         <img
           src={shoe.image_url}
           alt={`${shoe.name} in ${shoe.colorway}`}
+          loading="lazy"
           decoding="async"
           className="h-full w-full object-cover object-center"
         />
-        <span className="absolute top-3 left-3 rounded-md border border-[#1f1b16]/10 bg-[#fdfbf7]/90 px-2.5 py-1 font-mono text-xs text-[#5e554a]">
+        <span className="absolute top-3 left-3 rounded-md border border-[#1f1b16]/10 bg-[#fdfbf7]/92 px-2.5 py-1 font-mono text-xs text-[#5e554a]">
           {shoe.category}
         </span>
       </button>
 
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="text-base font-medium text-[#1f1b16]">{shoe.name}</h3>
           <p className="mt-0.5 text-sm text-[#5e554a]">{shoe.colorway}</p>
         </div>
-        <span className="font-mono text-sm font-medium tabular-nums text-[#1f1b16]">
+        <span className="shrink-0 font-mono text-sm font-medium tabular-nums text-[#1f1b16]">
           {formatCurrency(shoe.price_cents)}
         </span>
       </div>
 
       {/* Signature sole-spec hairline tag */}
-      <div className="stitch-divider mt-3 flex items-center justify-between pt-3 font-mono text-xs tabular-nums text-[#7b7266]">
+      <div className="stitch-divider mt-3 flex items-center justify-between gap-2 pt-3 font-mono text-xs tabular-nums text-[#6b6257]">
         <span>
           {shoe.weight_g}g · {shoe.drop_mm}mm drop
         </span>
@@ -71,10 +72,11 @@ export function ShoeCard({ shoe, index, onAddToBag, onInspect }) {
               key={size.size_label}
               type="button"
               disabled={outOfStock}
+              aria-pressed={isSelected}
               onClick={() => setSelectedSize(size.size_label)}
-              className={`h-8 rounded-md border px-2 font-mono text-xs tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#b84a27] ${
+              className={`inline-flex h-10 min-w-[40px] items-center justify-center rounded-md border px-2 font-mono text-xs tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-1 sm:h-8 sm:min-w-[34px] ${
                 outOfStock
-                  ? 'cursor-not-allowed border-[#1f1b16]/6 bg-[#f7f4ee] text-[#7b7266]/50 line-through'
+                  ? 'cursor-not-allowed border-[#1f1b16]/6 bg-[#f7f4ee] text-[#6b6257]/55 line-through'
                   : isSelected
                     ? 'border-[#1f1b16] bg-[#1f1b16] text-[#fdfbf7]'
                     : 'border-[#1f1b16]/12 bg-[#f7f4ee] text-[#5e554a] hover:border-[#1f1b16]/30 hover:text-[#1f1b16]'
@@ -93,9 +95,9 @@ export function ShoeCard({ shoe, index, onAddToBag, onInspect }) {
           transition={{ duration: 0.12, ease: EASE_OUT }}
           disabled={!canAdd}
           onClick={handleAdd}
-          className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#b84a27] px-4 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:cursor-not-allowed disabled:bg-[#efe9df] disabled:text-[#7b7266] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
+          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-[#b84a27] px-4 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:cursor-not-allowed disabled:bg-[#efe9df] disabled:text-[#6b6257] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-10"
         >
-          <Plus size={16} strokeWidth={1.5} />
+          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>{justAdded ? 'Added to bag' : canAdd ? 'Add to bag' : 'Out of stock'}</span>
         </motion.button>
 
@@ -103,9 +105,9 @@ export function ShoeCard({ shoe, index, onAddToBag, onInspect }) {
           type="button"
           onClick={() => onInspect(shoe)}
           aria-label={`Inspect ${shoe.name} specifications`}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#1f1b16]/12 bg-[#efe9df]/60 text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#1f1b16]/12 bg-[#efe9df]/60 text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-10 sm:w-10"
         >
-          <SlidersHorizontal size={16} strokeWidth={1.5} />
+          <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
     </motion.article>

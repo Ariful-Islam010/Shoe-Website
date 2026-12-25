@@ -225,9 +225,9 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
           <button
             type="button"
             onClick={onBackToStore}
-            className="inline-flex items-center gap-2 text-sm text-[#5e554a] hover:text-[#1f1b16]"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg px-1 text-sm text-[#5e554a] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
           >
-            <ArrowLeft size={16} strokeWidth={1.5} />
+            <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Back to store</span>
           </button>
 
@@ -236,8 +236,8 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
             className="mt-6 rounded-2xl border border-[#1f1b16]/12 bg-[#fdfbf7] p-6"
           >
             <div className="flex items-center gap-2.5 text-[#1f1b16]">
-              <Lock size={16} strokeWidth={1.5} className="text-[#b84a27]" />
-              <h1 className="text-xl font-medium">Store Admin</h1>
+              <Lock size={16} strokeWidth={1.5} aria-hidden="true" className="text-[#b84a27]" />
+              <h1 className="text-xl font-medium">Store admin</h1>
             </div>
             <p className="mt-2 text-sm text-[#5e554a]">
               Sign in with your administrator passcode to add shoes, manage inventory, and review
@@ -255,19 +255,23 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter passcode"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
-            {loginError ? <p className="mt-3 text-xs text-[#dc2626]">{loginError}</p> : null}
+            {loginError ? (
+              <p role="alert" className="mt-3 text-xs text-[#dc2626]">
+                {loginError}
+              </p>
+            ) : null}
 
             <motion.button
               type="submit"
               whileTap={{ scale: 0.98 }}
               disabled={loggingIn}
-              className="mt-5 inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#1f1b16] px-4 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26] disabled:opacity-50"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#1f1b16] px-4 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 disabled:opacity-50 sm:h-10"
             >
-              {loggingIn ? 'Signing in' : 'Sign in to Admin'}
+              {loggingIn ? 'Signing in' : 'Sign in to admin'}
             </motion.button>
           </form>
         </div>
@@ -285,25 +289,25 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
   return (
     <div className="min-h-screen bg-[#f7f4ee] text-[#1f1b16]">
       <header className="border-b border-[#1f1b16]/10 bg-[#fdfbf7]">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <button
               type="button"
               onClick={onBackToStore}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1f1b16]/12 bg-[#f7f4ee] px-3 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df]"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#1f1b16]/12 bg-[#f7f4ee] px-3 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-9"
             >
-              <ArrowLeft size={16} strokeWidth={1.5} />
+              <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>Storefront</span>
             </button>
-            <span className="text-base font-medium">Alder &amp; Sole Admin</span>
+            <span className="truncate text-base font-medium">Alder &amp; Sole admin</span>
           </div>
 
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1f1b16]/12 px-3 text-xs font-medium text-[#5e554a] hover:bg-[#efe9df] hover:text-[#1f1b16]"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#1f1b16]/12 px-3 text-xs font-medium text-[#5e554a] hover:bg-[#efe9df] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-9"
           >
-            <LogOut size={16} strokeWidth={1.5} />
+            <LogOut size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Sign out</span>
           </button>
         </div>
@@ -312,6 +316,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         {banner ? (
           <div
+            role={banner.type === 'error' ? 'alert' : 'status'}
             className={`rounded-xl border border-[#1f1b16]/12 bg-[#fdfbf7] px-4 py-3 text-sm ${
               banner.type === 'error' ? 'text-[#dc2626]' : 'text-[#1f1b16]'
             }`}
@@ -321,28 +326,28 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
         ) : null}
 
         {/* Summary Metrics */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5">
-            <p className="text-xs text-[#7b7266]">Gross order volume</p>
-            <p className="mt-2 font-mono text-2xl font-medium tabular-nums text-[#1f1b16]">
+            <p className="text-xs text-[#6b6257]">Gross order volume</p>
+            <p className="mt-2 font-mono text-xl font-medium tabular-nums text-[#1f1b16] sm:text-2xl">
               {formatCurrency(metrics.totalRevenueCents)}
             </p>
           </div>
           <div className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5">
-            <p className="text-xs text-[#7b7266]">Total orders</p>
-            <p className="mt-2 font-mono text-2xl font-medium tabular-nums text-[#1f1b16]">
+            <p className="text-xs text-[#6b6257]">Total orders</p>
+            <p className="mt-2 font-mono text-xl font-medium tabular-nums text-[#1f1b16] sm:text-2xl">
               {metrics.orderCount}
             </p>
           </div>
           <div className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5">
-            <p className="text-xs text-[#7b7266]">Orders to fulfill</p>
-            <p className="mt-2 font-mono text-2xl font-medium tabular-nums text-[#b84a27]">
+            <p className="text-xs text-[#6b6257]">Orders to fulfill</p>
+            <p className="mt-2 font-mono text-xl font-medium tabular-nums text-[#b84a27] sm:text-2xl">
               {metrics.pendingCount}
             </p>
           </div>
           <div className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5">
-            <p className="text-xs text-[#7b7266]">Pairs in stock</p>
-            <p className="mt-2 font-mono text-2xl font-medium tabular-nums text-[#1f1b16]">
+            <p className="text-xs text-[#6b6257]">Pairs in stock</p>
+            <p className="mt-2 font-mono text-xl font-medium tabular-nums text-[#1f1b16] sm:text-2xl">
               {metrics.totalStock}
             </p>
           </div>
@@ -351,12 +356,12 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
         {/* Add New Shoe Form */}
         <form
           onSubmit={handleAddProduct}
-          className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6"
+          className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-medium text-[#1f1b16]">Add new shoe</h2>
-              <p className="mt-0.5 text-xs text-[#7b7266]">
+              <p className="mt-0.5 text-xs text-[#6b6257]">
                 Publish a new footwear silhouette directly to the live store catalog
               </p>
             </div>
@@ -374,7 +379,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Meridian Derby"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
@@ -386,7 +391,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 id="prod-cat"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -409,7 +414,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 required
                 value={priceDollars}
                 onChange={(e) => setPriceDollars(e.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-sm tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-base tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
@@ -424,7 +429,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 value={colorway}
                 onChange={(e) => setColorway(e.target.value)}
                 placeholder="Walnut / Natural Gum"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
@@ -439,7 +444,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 value={upperMaterial}
                 onChange={(e) => setUpperMaterial(e.target.value)}
                 placeholder="Full-grain calfskin"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
@@ -454,7 +459,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 value={outsole}
                 onChange={(e) => setOutsole(e.target.value)}
                 placeholder="Sidewall-stitched Vibram"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
@@ -470,7 +475,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 required
                 value={dropMm}
                 onChange={(e) => setDropMm(e.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-sm tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-base tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
@@ -486,7 +491,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                 required
                 value={weightG}
                 onChange={(e) => setWeightG(e.target.value)}
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-sm tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-base tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-sm"
               />
             </div>
 
@@ -501,10 +506,10 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                   required
                   value={imageUrl}
                   onChange={(e) => setImageUrl(e.target.value)}
-                  className="h-10 flex-1 rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-xs text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                  className="h-11 min-w-0 flex-1 rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-3 font-mono text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:text-xs"
                 />
-                <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[#1f1b16]/14 bg-[#efe9df] px-3 text-xs font-medium text-[#1f1b16] hover:bg-[#e5ddd0]">
-                  <Upload size={16} strokeWidth={1.5} />
+                <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#1f1b16]/14 bg-[#efe9df] px-3 text-xs font-medium text-[#1f1b16] hover:bg-[#e5ddd0] focus-within:outline-2 focus-within:outline-[#b84a27] sm:h-10">
+                  <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>{uploadingImage ? 'Uploading' : 'Upload'}</span>
                   <input
                     type="file"
@@ -528,7 +533,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Built on an anatomical last with stitched leather welt and replaceable rubber outsole."
-              className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] p-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] p-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:text-sm"
             />
           </div>
 
@@ -537,8 +542,11 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
             <div className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-6">
               {SIZES.map((label) => (
                 <div key={label}>
-                  <label className="block font-mono text-xs text-[#7b7266]">{label}</label>
+                  <label htmlFor={`stock-${label}`} className="block font-mono text-xs text-[#6b6257]">
+                    {label}
+                  </label>
                   <input
+                    id={`stock-${label}`}
                     type="number"
                     min="0"
                     max="999"
@@ -546,7 +554,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                     onChange={(e) =>
                       setSizes((prev) => ({ ...prev, [label]: Number(e.target.value) }))
                     }
-                    className="mt-1 h-9 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-2.5 font-mono text-xs tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                    className="mt-1 h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-2.5 font-mono text-base tabular-nums text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-9 sm:text-xs"
                   />
                 </div>
               ))}
@@ -559,21 +567,21 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
               whileTap={{ scale: 0.98 }}
               transition={{ duration: 0.12, ease: EASE_OUT }}
               disabled={savingProduct}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#b84a27] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] disabled:opacity-50"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#b84a27] px-5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 disabled:opacity-50 sm:h-10 sm:w-auto"
             >
-              <Plus size={16} strokeWidth={1.5} />
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>{savingProduct ? 'Publishing' : 'Publish shoe'}</span>
             </motion.button>
           </div>
         </form>
 
         {/* Product Inventory Table */}
-        <section className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6">
+        <section className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5 sm:p-6">
           <h2 className="text-lg font-medium text-[#1f1b16]">Catalog inventory</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
-                <tr className="border-b border-[#1f1b16]/10 text-xs font-normal text-[#7b7266]">
+                <tr className="border-b border-[#1f1b16]/10 text-xs font-normal text-[#6b6257]">
                   <th className="pb-2.5 font-normal">Product</th>
                   <th className="pb-2.5 font-normal">Category</th>
                   <th className="pb-2.5 font-normal">Price</th>
@@ -593,7 +601,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                         />
                         <div>
                           <p className="font-medium text-[#1f1b16]">{shoe.name}</p>
-                          <p className="text-xs text-[#7b7266]">{shoe.colorway}</p>
+                          <p className="text-xs text-[#6b6257]">{shoe.colorway}</p>
                         </div>
                       </div>
                     </td>
@@ -609,9 +617,9 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                         type="button"
                         onClick={() => handleDeleteShoe(shoe)}
                         aria-label={`Remove ${shoe.name}`}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#1f1b16]/12 px-2.5 text-xs text-[#5e554a] hover:border-[#dc2626]/30 hover:text-[#dc2626]"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#1f1b16]/12 px-2.5 text-xs text-[#5e554a] hover:border-[#dc2626]/30 hover:text-[#dc2626] focus-visible:outline-2 focus-visible:outline-[#b84a27] sm:h-8"
                       >
-                        <Trash2 size={16} strokeWidth={1.5} />
+                        <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                         <span>Remove</span>
                       </button>
                     </td>
@@ -623,21 +631,21 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
         </section>
 
         {/* Private Admin Order & Payment Records */}
-        <section className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-6">
+        <section className="rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-medium text-[#1f1b16]">Customer orders &amp; payments</h2>
-              <p className="mt-0.5 text-xs text-[#7b7266]">
+              <p className="mt-0.5 text-xs text-[#6b6257]">
                 Private store records visible only to administrators
               </p>
             </div>
-            {loading ? <span className="text-xs text-[#7b7266]">Refreshing</span> : null}
+            {loading ? <span className="text-xs text-[#6b6257]">Refreshing</span> : null}
           </div>
 
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[780px] text-left text-sm">
               <thead>
-                <tr className="border-b border-[#1f1b16]/10 text-xs font-normal text-[#7b7266]">
+                <tr className="border-b border-[#1f1b16]/10 text-xs font-normal text-[#6b6257]">
                   <th className="pb-2.5 font-normal">Order</th>
                   <th className="pb-2.5 font-normal">Customer</th>
                   <th className="pb-2.5 font-normal">Items</th>
@@ -653,14 +661,14 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                       <p className="font-mono text-xs font-medium text-[#1f1b16]">
                         {ord.order_number}
                       </p>
-                      <p className="mt-0.5 font-mono text-xs text-[#7b7266]">
+                      <p className="mt-0.5 font-mono text-xs text-[#6b6257]">
                         {formatShortDate(ord.created_at)}
                       </p>
                     </td>
                     <td className="py-3 pr-3 align-top">
                       <p className="font-medium text-[#1f1b16]">{ord.customer_name}</p>
                       <p className="font-mono text-xs text-[#5e554a]">{ord.customer_phone}</p>
-                      <p className="max-w-[200px] truncate text-xs text-[#7b7266]">
+                      <p className="max-w-[200px] truncate text-xs text-[#6b6257]">
                         {ord.shipping_address}
                       </p>
                     </td>
@@ -681,7 +689,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                               ? 'Cash on Delivery'
                               : 'Card'}
                       </p>
-                      <p className="font-mono text-xs text-[#7b7266]">{ord.payment_reference}</p>
+                      <p className="font-mono text-xs text-[#6b6257]">{ord.payment_reference}</p>
                     </td>
                     <td className="py-3 pr-3 align-top font-mono text-sm tabular-nums text-[#1f1b16]">
                       {formatCurrency(ord.total_cents)}
@@ -691,7 +699,7 @@ export function AdminPortal({ onBackToStore, onCatalogChanged }) {
                         aria-label={`Order status for ${ord.order_number}`}
                         value={ord.status}
                         onChange={(e) => handleOrderStatusChange(ord.order_number, e.target.value)}
-                        className="h-8 rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-2 font-mono text-xs text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                        className="h-9 rounded-lg border border-[#1f1b16]/14 bg-[#f7f4ee] px-2 font-mono text-xs text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-8"
                       >
                         {ORDER_STATUSES.map((s) => (
                           <option key={s.value} value={s.value}>

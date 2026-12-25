@@ -32,28 +32,31 @@ async function apiRequest(url, options = {}) {
 
 function HeroCollectionShowcase({ onSelectCategory }) {
   return (
-    <figure className="group overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-2.5 shadow-[0_24px_60px_-36px_rgba(31,27,22,0.28)]">
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#f7f4ee]">
+    <figure className="overflow-hidden rounded-2xl border border-[#1f1b16]/10 bg-[#fdfbf7] p-2 shadow-[0_24px_60px_-36px_rgba(31,27,22,0.22)]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-[#f7f4ee]">
         <img
           src="/images/hero-collection.jpg"
           alt="Alder & Sole six-shoe studio collection on stepped limestone plinths: Vesper Loafer, Dune Chukka Boot, Ridge 04 Trail, Kestrel 01 Runner, Solis Court, and Atelier Mule"
           fetchPriority="high"
-          className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+          className="h-full w-full object-cover object-center"
         />
       </div>
 
-      <figcaption className="flex flex-col gap-2.5 px-2.5 pt-3.5 pb-1 sm:flex-row sm:items-center sm:justify-between">
-        <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tracking-[0.02em] text-[#5e554a]">
+      <figcaption className="flex flex-col gap-3 px-2 pt-3 pb-1 sm:flex-row sm:items-center sm:justify-between">
+        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-[#5e554a]">
           Studio lineup
         </span>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:justify-end" aria-label="Jump to footwear category">
+        <div
+          className="flex flex-wrap items-center gap-1.5 sm:justify-end"
+          aria-label="Jump to footwear category"
+        >
           {HERO_LINEUP.map((item) => (
             <button
               key={item.category}
               type="button"
               onClick={() => onSelectCategory(item.category)}
-              className="whitespace-nowrap rounded-md border border-[#1f1b16]/10 bg-[#f7f4ee] px-2 py-1 font-mono text-[11px] text-[#5e554a] transition-colors duration-150 hover:border-[#1f1b16]/25 hover:bg-[#efe9df] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-1"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-md border border-[#1f1b16]/10 bg-[#f7f4ee] px-2.5 font-mono text-xs text-[#5e554a] transition-colors duration-150 hover:border-[#1f1b16]/25 hover:bg-[#efe9df] hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-7 sm:px-2 sm:text-[11px]"
             >
               {item.label}
             </button>
@@ -222,10 +225,20 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#f7f4ee] text-[#1f1b16]">
+        <a
+          href="#collection"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#1f1b16] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[#fdfbf7]"
+        >
+          Skip to collection
+        </a>
+
         {/* Header */}
         <header className="sticky top-0 z-40 border-b border-[#1f1b16]/10 bg-[#f7f4ee]/92 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <a href="#top" className="flex items-center gap-2.5 text-[#1f1b16]">
+            <a
+              href="#top"
+              className="flex items-center gap-2.5 rounded-lg text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
+            >
               <svg
                 width="20"
                 height="20"
@@ -254,22 +267,29 @@ export default function App() {
               <span className="text-base font-medium">Alder &amp; Sole</span>
             </a>
 
-            <nav className="hidden items-center gap-7 text-sm text-[#5e554a] md:flex">
-              <a href="#collection" className="transition-colors duration-150 hover:text-[#1f1b16]">
+            <nav aria-label="Primary" className="hidden items-center gap-7 text-sm text-[#5e554a] md:flex">
+              <a
+                href="#collection"
+                className="rounded-md py-1 transition-colors duration-150 hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
+              >
                 Collection
               </a>
             </nav>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setBagOpen(true)}
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#1f1b16] px-3.5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26]"
+                aria-label={`Open shopping bag, ${bagCount} items`}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1f1b16] px-3.5 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#342e26] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 sm:h-9"
               >
-                <ShoppingBag size={16} strokeWidth={1.5} />
+                <ShoppingBag size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Bag</span>
-                <span className="font-mono text-xs tabular-nums text-[#fdfbf7]/80">
+                <span
+                  aria-live="polite"
+                  className="font-mono text-xs tabular-nums text-[#fdfbf7]/80"
+                >
                   {bagCount}
                 </span>
               </motion.button>
@@ -277,33 +297,39 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMobileNavOpen((v) => !v)}
+                aria-expanded={mobileNavOpen}
                 aria-label="Toggle navigation menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#1f1b16]/12 bg-[#fdfbf7] text-[#1f1b16] md:hidden"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#1f1b16]/12 bg-[#fdfbf7] text-[#1f1b16] transition-colors duration-150 hover:bg-[#efe9df] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2 md:hidden"
               >
-                {mobileNavOpen ? <X size={16} strokeWidth={1.5} /> : <Menu size={16} strokeWidth={1.5} />}
+                {mobileNavOpen ? (
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                ) : (
+                  <Menu size={16} strokeWidth={1.5} aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
 
           <AnimatePresence>
             {mobileNavOpen ? (
-              <motion.div
+              <motion.nav
+                aria-label="Mobile navigation"
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18, ease: EASE_OUT }}
                 className="border-t border-[#1f1b16]/10 bg-[#fdfbf7] px-4 py-3 md:hidden"
               >
-                <div className="flex flex-col gap-2 text-sm text-[#1f1b16]">
+                <div className="flex flex-col gap-1 text-base text-[#1f1b16]">
                   <a
                     href="#collection"
                     onClick={() => setMobileNavOpen(false)}
-                    className="rounded-lg px-2 py-2 hover:bg-[#efe9df]"
+                    className="flex min-h-11 items-center rounded-lg px-3 hover:bg-[#efe9df] focus-visible:outline-2 focus-visible:outline-[#b84a27]"
                   >
                     Collection
                   </a>
                 </div>
-              </motion.div>
+              </motion.nav>
             ) : null}
           </AnimatePresence>
         </header>
@@ -311,51 +337,57 @@ export default function App() {
         <main id="top">
           {/* Hero Split with Multi-Shoe Studio Showcase */}
           <section className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6 md:pt-14 md:pb-24 lg:px-8">
-            <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-              <div className="lg:col-span-5">
+            <div className="grid items-center gap-8 sm:gap-10 lg:grid-cols-12 lg:gap-12">
+              <div className="min-w-0 lg:col-span-5">
                 <FadeRise>
                   <h1
                     style={{ fontFamily: 'var(--font-serif)' }}
-                    className="text-[40px] leading-[1.04] font-normal tracking-[-0.025em] text-[#1f1b16] sm:text-5xl lg:text-[62px]"
+                    className="text-[36px] leading-[1.05] font-normal tracking-[-0.025em] text-[#1f1b16] sm:text-5xl lg:text-[62px]"
                   >
                     Footwear built to be resoled, worn daily
                   </h1>
-                  <p className="mt-5 max-w-md text-base leading-relaxed text-[#5e554a] sm:text-lg">
+                  <p className="mt-4 max-w-md text-base leading-relaxed text-[#5e554a] sm:mt-5 sm:text-lg">
                     Full-grain calfskin and suede uppers stitched to replaceable natural crepe and
                     Vibram outsoles. Delivered nationwide with bKash, Nagad, card, or Cash on
                     Delivery.
                   </p>
 
-                  <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-7">
                     <motion.a
                       href="#collection"
                       whileTap={{ scale: 0.98 }}
                       transition={{ duration: 0.12, ease: EASE_OUT }}
-                      className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#b84a27] px-6 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e]"
+                      className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#b84a27] px-6 text-sm font-medium text-[#fdfbf7] transition-colors duration-150 hover:bg-[#9e3d1e] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
                     >
                       <span>Explore collection</span>
-                      <ArrowRight size={16} strokeWidth={1.5} />
+                      <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
                     </motion.a>
                   </div>
 
-                  <dl className="stitch-divider mt-9 grid grid-cols-3 gap-4 pt-5">
-                    <div>
-                      <dt className="font-mono text-[11px] text-[#7b7266]">Lineup</dt>
-                      <dd className="mt-1 text-sm font-medium text-[#1f1b16]">6 silhouettes</dd>
+                  <dl className="stitch-divider mt-8 grid grid-cols-3 gap-3 pt-5 sm:mt-9 sm:gap-4">
+                    <div className="min-w-0">
+                      <dt className="font-mono text-xs text-[#6b6257]">Lineup</dt>
+                      <dd className="mt-1 text-xs font-medium text-[#1f1b16] sm:text-sm">
+                        6 silhouettes
+                      </dd>
                     </div>
-                    <div>
-                      <dt className="font-mono text-[11px] text-[#7b7266]">Outsoles</dt>
-                      <dd className="mt-1 text-sm font-medium text-[#1f1b16]">Crepe &amp; Vibram</dd>
+                    <div className="min-w-0">
+                      <dt className="font-mono text-xs text-[#6b6257]">Outsoles</dt>
+                      <dd className="mt-1 text-xs font-medium text-[#1f1b16] sm:text-sm">
+                        Crepe &amp; Vibram
+                      </dd>
                     </div>
-                    <div>
-                      <dt className="font-mono text-[11px] text-[#7b7266]">Delivery</dt>
-                      <dd className="mt-1 text-sm font-medium text-[#1f1b16]">Nationwide</dd>
+                    <div className="min-w-0">
+                      <dt className="font-mono text-xs text-[#6b6257]">Delivery</dt>
+                      <dd className="mt-1 text-xs font-medium text-[#1f1b16] sm:text-sm">
+                        Nationwide
+                      </dd>
                     </div>
                   </dl>
                 </FadeRise>
               </div>
 
-              <div className="lg:col-span-7">
+              <div className="min-w-0 lg:col-span-7">
                 <FadeRise delay={0.06}>
                   <HeroCollectionShowcase onSelectCategory={handleJumpToCategory} />
                 </FadeRise>
@@ -364,21 +396,22 @@ export default function App() {
           </section>
 
           {/* Collection Grid */}
-          <section id="collection" className="border-t border-[#1f1b16]/10 py-16 md:py-24">
+          <section id="collection" className="scroll-mt-16 border-t border-[#1f1b16]/10 py-14 md:py-24">
             <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-              <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
                 <div>
-                  <h2 className="text-3xl font-normal tracking-[-0.015em] text-[#1f1b16]">
+                  <h2 className="text-2xl font-normal tracking-[-0.015em] text-[#1f1b16] sm:text-3xl">
                     The collection
                   </h2>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="relative">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="relative flex-1 sm:flex-initial">
                     <Search
                       size={16}
                       strokeWidth={1.5}
-                      className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#7b7266]"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6b6257]"
                     />
                     <input
                       type="search"
@@ -386,7 +419,7 @@ export default function App() {
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search"
                       aria-label="Search shoes"
-                      className="h-10 w-52 rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] pr-3 pl-9 text-sm text-[#1f1b16] placeholder:text-[#7b7266] focus:border-[#b84a27] focus:outline-none"
+                      className="h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] pr-3 pl-9 text-base text-[#1f1b16] placeholder:text-[#6b6257] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:w-52 sm:text-sm"
                     />
                   </div>
 
@@ -394,7 +427,7 @@ export default function App() {
                     aria-label="Sort shoes"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="h-10 rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 text-sm text-[#1f1b16] focus:border-[#b84a27] focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-[#1f1b16]/14 bg-[#fdfbf7] px-3 text-base text-[#1f1b16] focus:border-[#b84a27] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b84a27]/35 sm:h-10 sm:w-auto sm:text-sm"
                   >
                     <option value="featured">Featured order</option>
                     <option value="price-asc">Price: Low to high</option>
@@ -418,7 +451,7 @@ export default function App() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setActiveCategory(category)}
-                      className={`relative h-8 rounded-lg px-3.5 text-sm transition-colors duration-150 ${
+                      className={`relative inline-flex h-10 items-center rounded-lg px-3.5 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-1 sm:h-8 ${
                         active ? 'text-[#fdfbf7]' : 'text-[#5e554a] hover:text-[#1f1b16]'
                       }`}
                     >
@@ -442,7 +475,7 @@ export default function App() {
                       key={skeleton}
                       className="h-96 rounded-2xl border border-[#1f1b16]/8 bg-[#fdfbf7] p-4"
                     >
-                      <div className="aspect-[4/3] rounded-xl bg-[#efe9df]" />
+                      <div className="aspect-[4/3] rounded-lg bg-[#efe9df]" />
                       <div className="mt-4 h-4 w-1/2 rounded bg-[#efe9df]" />
                       <div className="mt-2 h-3 w-1/3 rounded bg-[#efe9df]" />
                     </div>
@@ -454,7 +487,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={loadShoes}
-                    className="mt-3 inline-flex h-9 items-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7]"
+                    className="mt-3 inline-flex h-10 items-center rounded-lg bg-[#1f1b16] px-4 text-xs font-medium text-[#fdfbf7] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
                   >
                     Retry
                   </button>
@@ -468,7 +501,7 @@ export default function App() {
                       setActiveCategory('All');
                       setSearchQuery('');
                     }}
-                    className="mt-3 inline-flex h-9 items-center rounded-lg border border-[#1f1b16]/14 px-4 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df]"
+                    className="mt-3 inline-flex h-10 items-center rounded-lg border border-[#1f1b16]/14 px-4 text-xs font-medium text-[#1f1b16] hover:bg-[#efe9df] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
                   >
                     Reset filters
                   </button>
@@ -495,18 +528,21 @@ export default function App() {
           <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
             <div>
               <p className="text-sm font-medium text-[#1f1b16]">Alder &amp; Sole</p>
-              <p className="mt-1 text-xs text-[#7b7266]">
+              <p className="mt-1 text-xs text-[#6b6257]">
                 Leather and crepe footwear · Dhaka &amp; nationwide delivery
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-6 text-xs text-[#7b7266]">
-              <a href="#collection" className="hover:text-[#1f1b16]">
+            <div className="flex flex-wrap items-center gap-6 text-xs text-[#6b6257]">
+              <a
+                href="#collection"
+                className="inline-flex min-h-9 items-center rounded-md hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
+              >
                 Collection
               </a>
               <button
                 type="button"
                 onClick={() => navigateTo('admin')}
-                className="hover:text-[#1f1b16]"
+                className="inline-flex min-h-9 items-center rounded-md hover:text-[#1f1b16] focus-visible:outline-2 focus-visible:outline-[#b84a27] focus-visible:outline-offset-2"
               >
                 Store admin
               </button>
